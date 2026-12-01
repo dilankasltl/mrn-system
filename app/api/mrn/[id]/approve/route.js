@@ -43,7 +43,7 @@ export async function POST(req, { params }) {
       mrn.supervisorApproval = { approved: true, approvedBy: approvedBy || 'Supervisor', approvedAt: now, comments: comments || '' };
       mrn.status = 'SUPERVISOR_APPROVED';
       await mrn.save();
-      // Automated WhatsApp notification to Mr. Niranjan (+94711430243)
+      // Automated WhatsApp notification to Mr. Niranjan (+94777726392)
       await sendSupervisorApprovalWhatsApp({
         mrn,
         supervisorName: approvedBy || 'Supervisor',
@@ -54,7 +54,7 @@ export async function POST(req, { params }) {
       mrn.niranjanApproval = { approved: true, approvedBy: approvedBy || 'Mr. Niranjan', approvedAt: now, comments: comments || '' };
       mrn.status = mrn.vinodApproval?.approved ? 'APPROVED' : 'NIRANJAN_APPROVED';
       await mrn.save();
-      // Automated WhatsApp notification to Mr. Vinod (+94759728549) for Final Approval
+      // Automated WhatsApp notification to Mr. Vinod (+919003874004) for Final Approval
       await sendNiranjanApprovalWhatsApp({
         mrn,
         approverName: approvedBy || 'Mr. Niranjan',
