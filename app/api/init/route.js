@@ -21,6 +21,10 @@ export async function GET() {
     await User.updateMany({ department: 'Purchasing' }, { $set: { department: 'Procurement' } });
     await MRN.updateMany({ department: 'Purchasing' }, { $set: { department: 'Procurement' } });
 
+    // Migrate Engineering Stores users -> Engineering and remove deprecated shemba supervisor
+    await User.updateMany({ department: 'Engineering Stores' }, { $set: { department: 'Engineering' } });
+    await User.deleteMany({ username: 'shemba' });
+
     const validNames = INITIAL_DEPARTMENTS.map((d) => d.name);
     const count = await Department.countDocuments();
     if (count === 0) {
@@ -56,9 +60,13 @@ export async function GET() {
 export async function POST() {
   try {
     await connectToDatabase();
+    const validNames = INITIAL_DEPARTMENTS.map((d) => d.name);
     for (const dept of INITIAL_DEPARTMENTS) {
       await Department.findOneAndUpdate({ name: dept.name }, { $set: dept }, { upsert: true, new: true });
     }
+    await Department.deleteMany({ name: { $nin: validNames } });
+    await User.updateMany({ department: 'Engineering Stores' }, { $set: { department: 'Engineering' } });
+    await User.deleteMany({ username: 'shemba' });
     await ensureUsersSeeded();
     await ensureCatalogSeeded();
     const count = await Department.countDocuments();

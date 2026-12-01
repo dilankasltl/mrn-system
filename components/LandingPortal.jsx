@@ -23,7 +23,9 @@ import {
 
 export const SUPERVISORS_DATA = [
   { username: 'dilanka', name: 'Mr. Dilanka', department: 'Engineering', defaultPass: 'Dilanka@123' },
-  { username: 'shemba', name: 'Mr. Shemba', department: 'Engineering', defaultPass: 'Shemba@123' },
+  { username: 'manoj', name: 'Mr. Manoj', department: 'Engineering', defaultPass: 'Manoj@123' },
+  { username: 'thiwanka', name: 'Mr. Thiwanka', department: 'Engineering', defaultPass: 'Thiwanka@123' },
+  { username: 'subash', name: 'Mr. Subash', department: 'Engineering', defaultPass: 'Subash@123' },
   { username: 'vidura', name: 'Mr. Vidura', department: 'Finance & Accounting', defaultPass: 'Vidura@123' },
   { username: 'pavithra', name: 'Mrs. Pavithra', department: 'Finance & Accounting', defaultPass: 'Pavithra@123' },
   { username: 'rohitha', name: 'Mr. Rohitha', department: 'HRD & Admin', defaultPass: 'Rohitha@123' },
@@ -34,8 +36,6 @@ export const SUPERVISORS_DATA = [
   { username: 'dhammika', name: 'Mr. Dhammika', department: 'Production', defaultPass: 'Dhammika@123' },
   { username: 'avishka', name: 'Mr. Avishka', department: 'Planning', defaultPass: 'Avishka@123' },
   { username: 'hasula', name: 'Mr. Hasula', department: 'Laboratory', defaultPass: 'Hasula@123' },
-  { username: 'thiwanka', name: 'Mr. Thiwanka', department: 'Engineering Stores', defaultPass: 'Thiwanka@123' },
-  { username: 'subash', name: 'Mr. Subash', department: 'Engineering Stores', defaultPass: 'Subash@123' },
   { username: 'dimuthu', name: 'Mr. Dimuthu', department: 'Finished Goods Store', defaultPass: 'Dimuthu@123' },
   { username: 'manjula', name: 'Mr. Manjula', department: 'Procurement', defaultPass: 'Manjula@123' },
   { username: 'gayashan', name: 'Mr. Gayashan', department: 'Procurement', defaultPass: 'Gayashan@123' },
