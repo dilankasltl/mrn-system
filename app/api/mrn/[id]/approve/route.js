@@ -3,9 +3,9 @@ import { connectToDatabase } from '@/lib/mongodb';
 import MRN from '@/models/MRN';
 import mongoose from 'mongoose';
 import {
-  sendSupervisorApprovalNotification,
-  sendNiranjanApprovalNotification,
-} from '@/lib/email';
+  sendSupervisorApprovalWhatsApp,
+  sendNiranjanApprovalWhatsApp,
+} from '@/lib/whatsapp';
 
 async function findMRN(id) {
   if (!id) return null;
@@ -42,21 +42,25 @@ export async function POST(req, { params }) {
       }
       mrn.supervisorApproval = { approved: true, approvedBy: approvedBy || 'Supervisor', approvedAt: now, comments: comments || '' };
       mrn.status = 'SUPERVISOR_APPROVED';
-      // Automated background email notification to Mr. Niranjan
-      sendSupervisorApprovalNotification({
+      await mrn.save();
+      // Automated WhatsApp notification to Mr. Niranjan (+94711430243)
+      await sendSupervisorApprovalWhatsApp({
         mrn,
         supervisorName: approvedBy || 'Supervisor',
-      }).catch((err) => console.error('Automated email send failed:', err));
+      }).catch((err) => console.error('Automated WhatsApp send failed:', err));
+      return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'niranjan') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Supervisor approval must be completed first.' }, { status: 400 });
       mrn.niranjanApproval = { approved: true, approvedBy: approvedBy || 'Mr. Niranjan', approvedAt: now, comments: comments || '' };
       mrn.status = mrn.vinodApproval?.approved ? 'APPROVED' : 'NIRANJAN_APPROVED';
-      // Automated background email notification to Mr. Vinod (Final Approval)
-      sendNiranjanApprovalNotification({
+      await mrn.save();
+      // Automated WhatsApp notification to Mr. Vinod (+94759728549) for Final Approval
+      await sendNiranjanApprovalWhatsApp({
         mrn,
         approverName: approvedBy || 'Mr. Niranjan',
         comments: comments || '',
-      }).catch((err) => console.error('Automated email to Mr. Vinod failed:', err));
+      }).catch((err) => console.error('Automated WhatsApp to Mr. Vinod failed:', err));
+      return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'vinod') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Supervisor approval must be completed first.' }, { status: 400 });
       const niranjanDone = Boolean(mrn.niranjanApproval?.approved);
