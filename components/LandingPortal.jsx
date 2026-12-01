@@ -39,7 +39,7 @@ export const SUPERVISORS_DATA = [
   { username: 'dimuthu', name: 'Mr. Dimuthu', department: 'Finished Goods Store', defaultPass: 'Dimuthu@123' },
   { username: 'manjula', name: 'Mr. Manjula', department: 'Procurement', defaultPass: 'Manjula@123' },
   { username: 'gayashan', name: 'Mr. Gayashan', department: 'Procurement', defaultPass: 'Gayashan@123' },
-  { username: 'basker', name: 'Mr. Basker', department: 'Raw Material Store', defaultPass: 'Basker@123' },
+  { username: 'gobi', name: 'Mr. Gobi', department: 'Raw Material Store', defaultPass: 'Gobi@123' },
   { username: 'thushara', name: 'Mr. Thushara', department: 'Shift A', defaultPass: 'Thushara@123' },
   { username: 'rusiru', name: 'Mr. Rusiru', department: 'Shift A', defaultPass: 'Rusiru@123' },
   { username: 'rathnayake', name: 'Mr. Rathnayake', department: 'Shift B', defaultPass: 'Rathnayake@123' },

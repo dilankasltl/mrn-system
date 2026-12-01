@@ -21,9 +21,9 @@ export async function GET() {
     await User.updateMany({ department: 'Purchasing' }, { $set: { department: 'Procurement' } });
     await MRN.updateMany({ department: 'Purchasing' }, { $set: { department: 'Procurement' } });
 
-    // Migrate Engineering Stores users -> Engineering and remove deprecated shemba supervisor
+    // Migrate Engineering Stores users -> Engineering and remove deprecated supervisors
     await User.updateMany({ department: 'Engineering Stores' }, { $set: { department: 'Engineering' } });
-    await User.deleteMany({ username: 'shemba' });
+    await User.deleteMany({ username: { $in: ['shemba', 'basker'] } });
 
     const validNames = INITIAL_DEPARTMENTS.map((d) => d.name);
     const count = await Department.countDocuments();
@@ -66,7 +66,7 @@ export async function POST() {
     }
     await Department.deleteMany({ name: { $nin: validNames } });
     await User.updateMany({ department: 'Engineering Stores' }, { $set: { department: 'Engineering' } });
-    await User.deleteMany({ username: 'shemba' });
+    await User.deleteMany({ username: { $in: ['shemba', 'basker'] } });
     await ensureUsersSeeded();
     await ensureCatalogSeeded();
     const count = await Department.countDocuments();
