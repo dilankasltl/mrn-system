@@ -1,7 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, Trash2, Edit3, Shield, Users, Building, Check, Loader2, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Plus,
+  Trash2,
+  Edit3,
+  Shield,
+  Users,
+  Building,
+  Check,
+  Loader2,
+  X,
+  MessageCircle,
+  QrCode,
+  RefreshCw,
+  LogOut,
+  CheckCircle2,
+  AlertTriangle,
+} from 'lucide-react';
 
 export default function AdminPanel({
   departments,
@@ -20,6 +36,79 @@ export default function AdminPanel({
   const [supervisors, setSupervisors] = useState(['']);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
+
+  // WhatsApp Gateway Connection State (for Admin QR Reconnect)
+  const [waStatus, setWaStatus] = useState({
+    loading: true,
+    isConnected: false,
+    state: 'checking',
+    senderPhone: '+94716295330',
+    niranjanPhone: '+94777726392',
+    vinodPhone: '+919003874004',
+    qrBase64: null,
+    error: '',
+  });
+  const [waActionLoading, setWaActionLoading] = useState(false);
+
+  const fetchWhatsAppStatus = useCallback(async (forceQr = false) => {
+    try {
+      const res = await fetch(`/api/whatsapp${forceQr ? '?qr=1' : ''}`);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to check WhatsApp status');
+      }
+      setWaStatus({
+        loading: false,
+        isConnected: data.isConnected,
+        state: data.state,
+        senderPhone: data.senderPhone || '+94716295330',
+        niranjanPhone: data.niranjanPhone || '+94777726392',
+        vinodPhone: data.vinodPhone || '+919003874004',
+        qrBase64: data.qr?.qrBase64 || null,
+        error: '',
+      });
+    } catch (err) {
+      setWaStatus((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.message || 'Could not reach WhatsApp gateway',
+      }));
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchWhatsAppStatus();
+  }, [fetchWhatsAppStatus]);
+
+  // Auto-poll every 5s when disconnected so QR refreshes & detects scan automatically
+  useEffect(() => {
+    if (waStatus.loading || waStatus.isConnected) return;
+    const timer = setInterval(() => {
+      fetchWhatsAppStatus(true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waStatus.loading, waStatus.isConnected, fetchWhatsAppStatus]);
+
+  const handleDisconnectWhatsApp = async () => {
+    if (!confirm('Are you sure you want to disconnect WhatsApp (+94716295330) and generate a new QR code?')) return;
+    setWaActionLoading(true);
+    try {
+      const res = await fetch('/api/whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to disconnect');
+      }
+      setTimeout(() => fetchWhatsAppStatus(true), 1500);
+    } catch (err) {
+      setWaStatus((prev) => ({ ...prev, error: err.message }));
+    } finally {
+      setWaActionLoading(false);
+    }
+  };
 
   // Delete all MRNs (Admin only)
   const handleDeleteAllMRNs = async () => {
@@ -168,6 +257,110 @@ export default function AdminPanel({
           {msg}
         </div>
       )}
+
+      {/* WhatsApp Notification Gateway & QR Reconnect Panel */}
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`p-2.5 rounded-2xl shrink-0 ${
+                waStatus.isConnected
+                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400'
+              }`}
+            >
+              <MessageCircle className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  WhatsApp Notification Gateway
+                </h3>
+                {waStatus.loading ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Checking...
+                  </span>
+                ) : waStatus.isConnected ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <CheckCircle2 className="w-3 h-3" /> Connected ({waStatus.senderPhone})
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
+                    <AlertTriangle className="w-3 h-3" /> Disconnected ({waStatus.state})
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Sender: <strong className="font-mono text-slate-700 dark:text-slate-300">{waStatus.senderPhone}</strong>
+                {' • '}Mr. Niranjan: <span className="font-mono">{waStatus.niranjanPhone}</span>
+                {' • '}Mr. Vinod: <span className="font-mono">{waStatus.vinodPhone}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fetchWhatsAppStatus(!waStatus.isConnected)}
+              disabled={waStatus.loading}
+              className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${waStatus.loading ? 'animate-spin' : ''}`} />
+              Refresh Status
+            </button>
+            {waStatus.isConnected && (
+              <button
+                type="button"
+                onClick={handleDisconnectWhatsApp}
+                disabled={waActionLoading}
+                className="flex items-center gap-1.5 px-3 py-2 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800/80 text-xs font-bold rounded-xl transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                {waActionLoading ? 'Disconnecting...' : 'Re-link / Logout'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {waStatus.error && (
+          <div className="mt-3 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl text-xs text-red-700 dark:text-red-300">
+            ⚠️ {waStatus.error}
+          </div>
+        )}
+
+        {/* QR Code Reconnect Section (automatically appears when logged out / disconnected) */}
+        {!waStatus.loading && !waStatus.isConnected && (
+          <div className="mt-4 p-4 sm:p-5 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-2xl flex flex-col sm:flex-row items-center gap-5">
+            <div className="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 shrink-0 flex items-center justify-center w-44 h-44">
+              {waStatus.qrBase64 ? (
+                <img
+                  src={waStatus.qrBase64}
+                  alt="Scan WhatsApp QR Code"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="flex flex-col items-center text-center text-slate-400 gap-2">
+                  <QrCode className="w-8 h-8 animate-pulse" />
+                  <span className="text-[11px] font-medium">Loading QR Code...</span>
+                </div>
+              )}
+            </div>
+            <div className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+              <div className="font-bold text-sm text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                <QrCode className="w-4 h-4" /> WhatsApp Disconnected — Scan QR to Reconnect
+              </div>
+              <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300">
+                <li>Open <strong>WhatsApp</strong> on phone <strong>{waStatus.senderPhone}</strong></li>
+                <li>Tap <strong>Menu (⋮) / Settings ➔ Linked Devices ➔ Link a Device</strong></li>
+                <li>Point your phone camera at this QR code</li>
+              </ol>
+              <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium pt-1">
+                ⏳ Auto-checking every 5 seconds — status will turn green automatically once scanned.
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Departments Grid */}
       <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
