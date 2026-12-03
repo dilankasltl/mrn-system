@@ -25,22 +25,11 @@ export async function GET() {
     await User.updateMany({ department: 'Engineering Stores' }, { $set: { department: 'Engineering' } });
     await User.deleteMany({ username: { $in: ['shemba', 'basker'] } });
 
-    const validNames = INITIAL_DEPARTMENTS.map((d) => d.name);
     const count = await Department.countDocuments();
     if (count === 0) {
       await Department.insertMany(INITIAL_DEPARTMENTS);
-    } else {
-      // Sync supervisors & upsert valid departments
-      for (const dept of INITIAL_DEPARTMENTS) {
-        await Department.findOneAndUpdate(
-          { name: dept.name },
-          { $set: dept },
-          { upsert: true, new: true }
-        );
-      }
-      // Remove departments no longer in the list
-      await Department.deleteMany({ name: { $nin: validNames } });
     }
+    // Note: Do NOT overwrite existing departments or delete Admin-added departments/Department Heads on worker restart!
 
     await ensureUsersSeeded();
     await ensureCatalogSeeded();

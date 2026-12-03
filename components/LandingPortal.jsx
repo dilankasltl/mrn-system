@@ -112,8 +112,10 @@ export default function LandingPortal({
         const normName = sup.name.trim();
         const match = SUPERVISORS_DATA.find((sd) => sd.name === normName && sd.department === dept.name) ||
           SUPERVISORS_DATA.find((sd) => sd.name === normName);
-        const username = match?.username || normName.replace(/^(Mr\.|Mrs\.|Ms\.)\s*/i, '').toLowerCase();
-        const defaultPass = match?.defaultPass || `${normName.replace(/^(Mr\.|Mrs\.|Ms\.)\s*/i, '').split(' ')[0]}@123`;
+        const firstWord = normName.replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.)\s*/i, '').trim().split(/\s+/)[0];
+        const username = match?.username || firstWord.toLowerCase();
+        const capitalized = firstWord ? firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase() : '';
+        const defaultPass = match?.defaultPass || `${capitalized}@123`;
 
         if (!map.has(normName)) {
           map.set(normName, {

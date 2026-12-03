@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import Department from '@/models/Department';
+import { syncDepartmentHeadUsers } from '@/lib/seedUsers';
 
 export async function PUT(req, { params }) {
   try {
@@ -16,6 +17,9 @@ export async function PUT(req, { params }) {
     if (supervisors !== undefined) dept.supervisors = supervisors;
     if (active !== undefined) dept.active = active;
     await dept.save();
+    if (supervisors !== undefined) {
+      await syncDepartmentHeadUsers(dept.name, dept.supervisors);
+    }
     return NextResponse.json({ success: true, department: dept });
   } catch (error) {
     console.error('Update department error:', error);
