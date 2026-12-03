@@ -202,8 +202,8 @@ export default function AdminPanel({
 
       setMsg(
         editingDeptId
-          ? `Department ${deptName} updated with ${validSupervisors.length} supervisor(s)!`
-          : `Department ${deptName} created with ${validSupervisors.length} supervisor(s)!`
+          ? `Department ${deptName} updated with ${validSupervisors.length} Department Head(s)!`
+          : `Department ${deptName} created with ${validSupervisors.length} Department Head(s)!`
       );
       setShowModal(false);
       onRefreshDepartments();
@@ -228,7 +228,7 @@ export default function AdminPanel({
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">Administrator Console</h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Manage departments and assign supervisors (1, 2, or 3+ per department).
+              Manage departments and assign Department Heads (1, 2, or 3+ per department).
             </p>
           </div>
         </div>
@@ -368,7 +368,7 @@ export default function AdminPanel({
           <div className="flex items-center gap-2">
             <Building className="w-4 h-4 text-slate-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Departments & Assigned Supervisors ({departments.length})
+              Departments & Assigned Department Heads ({departments.length})
             </h3>
           </div>
         </div>
@@ -393,7 +393,7 @@ export default function AdminPanel({
                 {/* Supervisor badges */}
                 <div className="mt-3">
                   <span className="text-[10px] uppercase font-semibold text-slate-400 dark:text-slate-500 block mb-1">
-                    Supervisors:
+                    Department Heads:
                   </span>
                   {dept.supervisors && dept.supervisors.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
@@ -407,7 +407,7 @@ export default function AdminPanel({
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs text-amber-600 dark:text-amber-400 italic">No supervisor assigned</span>
+                    <span className="text-xs text-amber-600 dark:text-amber-400 italic">No Department Head assigned</span>
                   )}
                 </div>
               </div>
@@ -419,7 +419,7 @@ export default function AdminPanel({
                   className="flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline font-bold"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  Edit Supervisors
+                  Edit Department Heads
                 </button>
               </div>
             </div>
@@ -433,7 +433,7 @@ export default function AdminPanel({
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {editingDeptId ? 'Edit Department & Supervisors' : 'Add New Department'}
+                {editingDeptId ? 'Edit Department & Department Heads' : 'Add New Department'}
               </h3>
               <button
                 onClick={() => setShowModal(false)}
@@ -491,7 +491,7 @@ export default function AdminPanel({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Department Supervisors (1, 2, or 3+)
+                    Department Heads (1, 2, or 3+)
                   </label>
                   <button
                     type="button"
@@ -507,7 +507,7 @@ export default function AdminPanel({
                     <div key={idx} className="flex items-center gap-2">
                       <input
                         type="text"
-                        placeholder={`Supervisor ${idx + 1} Name (e.g. Mr. Kamal)`}
+                        placeholder={`Department Head ${idx + 1} Name (e.g. Mr. Kamal)`}
                         value={sup}
                         onChange={(e) => handleSupervisorChange(idx, e.target.value)}
                         className="flex-1 text-xs p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
@@ -539,7 +539,7 @@ export default function AdminPanel({
                   disabled={loading}
                   className="px-5 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-500 rounded-xl transition shadow"
                 >
-                  {loading ? 'Saving...' : 'Save Department & Supervisors'}
+                  {loading ? 'Saving...' : 'Save Department & Dept. Heads'}
                 </button>
               </div>
             </form>

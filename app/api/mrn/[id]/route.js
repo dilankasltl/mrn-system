@@ -53,7 +53,7 @@ export async function PUT(req, { params }) {
       if (role !== 'admin') return NextResponse.json({ success: false, error: 'This MRN is already issued and locked. Only Admin can modify it.' }, { status: 403 });
     }
     if (mrn.supervisorApproval?.approved && role !== 'admin') {
-      return NextResponse.json({ success: false, error: 'This MRN is already approved by supervisor. It cannot be modified by department.' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'This MRN is already approved by Department Head. It cannot be modified by department.' }, { status: 403 });
     }
     if (shift) mrn.shift = shift;
     if (generalRemarks !== undefined) mrn.generalRemarks = generalRemarks;

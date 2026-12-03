@@ -71,7 +71,7 @@ export async function POST(req) {
 
     if (!mrn.supervisorApproval?.approved) {
       return NextResponse.json(
-        { success: false, error: 'Supervisor approval must be completed first.' },
+        { success: false, error: 'Department Head approval must be completed first.' },
         { status: 400 }
       );
     }

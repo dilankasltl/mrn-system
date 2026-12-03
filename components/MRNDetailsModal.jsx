@@ -50,7 +50,7 @@ export default function MRNDetailsModal({
 
   const [storesRemarks, setStoresRemarks] = useState('');
   const [issuedByName, setIssuedByName] = useState('Stores Officer');
-  const [supervisorApproverName, setSupervisorApproverName] = useState('Supervisor');
+  const [supervisorApproverName, setSupervisorApproverName] = useState('Department Head');
   const [approvalComments, setApprovalComments] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -96,7 +96,7 @@ export default function MRNDetailsModal({
       currentUser?.role === 'stores' ? currentUser.name : 'Stores Officer'
     );
     setSupervisorApproverName(
-      currentUser?.role === 'supervisor' ? currentUser.name : 'Supervisor'
+      currentUser?.role === 'supervisor' ? currentUser.name : 'Department Head'
     );
     setApprovalComments('');
     setError('');
@@ -427,7 +427,7 @@ export default function MRNDetailsModal({
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-full text-[11px] font-bold">
-                    <Clock className="w-3.5 h-3.5" /> PENDING SUPERVISOR
+                    <Clock className="w-3.5 h-3.5" /> PENDING DEPARTMENT HEAD
                   </span>
                 )}
               </div>
@@ -520,7 +520,7 @@ export default function MRNDetailsModal({
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold">1. Supervisor</span>
+                  <span className="font-bold">1. Department Head</span>
                   {supervisorApproved ? (
                     <CheckCircle className="w-4 h-4 text-emerald-600" />
                   ) : (
@@ -569,7 +569,7 @@ export default function MRNDetailsModal({
                     </>
                   ) : (
                     <span className="text-slate-400 font-medium">
-                      {supervisorApproved ? 'Pending Sign-off' : 'Waiting for Supervisor'}
+                      {supervisorApproved ? 'Pending Sign-off' : 'Waiting for Dept. Head'}
                     </span>
                   )}
                 </div>
@@ -607,7 +607,7 @@ export default function MRNDetailsModal({
                     </>
                   ) : (
                     <span className="text-slate-400 font-medium">
-                      {supervisorApproved ? 'Pending Sign-off' : 'Waiting for Supervisor'}
+                      {supervisorApproved ? 'Pending Sign-off' : 'Waiting for Dept. Head'}
                     </span>
                   )}
                 </div>
@@ -772,7 +772,7 @@ export default function MRNDetailsModal({
                 <div>
                   <span className="font-bold block text-sm mb-0.5">Management Authorization Required</span>
                   <span>
-                    Supervisor has approved this MRN, but it is currently awaiting Management authorization (Mr. Vinod).
+                    Department Head has approved this MRN, but it is currently awaiting Management authorization (Mr. Vinod).
                     Stores cannot issue materials until Management approval is granted.
                   </span>
                 </div>
@@ -785,7 +785,7 @@ export default function MRNDetailsModal({
                 <div className="flex items-center gap-2 mb-3">
                   <UserCheck className="w-4 h-4 text-amber-600" />
                   <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide">
-                    Supervisor Sign-Off — Review & Edit Items
+                    Department Head Sign-Off — Review & Edit Items
                   </h4>
                 </div>
 
@@ -910,7 +910,7 @@ export default function MRNDetailsModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                   <input
                     type="text"
-                    placeholder="Supervisor Name"
+                    placeholder="Department Head Name"
                     value={supervisorApproverName}
                     onChange={(e) => setSupervisorApproverName(e.target.value)}
                     className="text-xs p-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-amber-300 dark:border-amber-700 rounded-xl focus:outline-none"
@@ -929,7 +929,7 @@ export default function MRNDetailsModal({
                     disabled={loading}
                     className="flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl transition shadow"
                   >
-                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} Approve as Supervisor
+                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} Approve as Department Head
                   </button>
                   <button
                     onClick={() => handleApprovalAction('reject')}

@@ -375,7 +375,7 @@ export default function Navbar({
             {currentUser.role === 'department'
               ? `${currentUser.department || 'Department'} Analytics & History`
               : currentUser.role === 'supervisor'
-              ? 'Supervisor Analytics & Reports'
+              ? 'Department Head Analytics & Reports'
               : 'Stores & Management Analytics / Reports'}
           </button>
 

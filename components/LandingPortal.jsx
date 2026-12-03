@@ -388,7 +388,7 @@ export default function LandingPortal({
             Sundaram Lanka Tyres LTD. - MRN System
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto mt-1.5">
-            Departments can raise material notes without a password. Authorized Supervisors, Mr. Niranjan, Mr. Vinod, and Stores sign in below.
+            Departments can raise material notes without a password. Authorized Department Heads, Mr. Niranjan, Mr. Vinod, and Stores sign in below.
           </p>
         </div>
 
@@ -536,7 +536,7 @@ export default function LandingPortal({
                 Office Sign In
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Select your role below: Supervisors, Mr. Niranjan, Mr. Vinod, or Stores.
+                Select your role below: Department Heads, Mr. Niranjan, Mr. Vinod, or Stores.
               </p>
             </div>
 
@@ -556,7 +556,7 @@ export default function LandingPortal({
                   }`}
                 >
                   <Users className="w-5 h-5 text-amber-400" />
-                  <span className="block truncate font-semibold">Supervisors</span>
+                  <span className="block truncate font-semibold">Department Heads</span>
                 </button>
 
                 <button
@@ -606,17 +606,17 @@ export default function LandingPortal({
                 <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-800">
                   <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5" />
-                    Select Your Supervisor Account
+                    Select Your Department Head Account
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    {filteredSupervisors.length} supervisors
+                    {filteredSupervisors.length} department heads
                   </span>
                 </div>
 
                 <div className="relative mb-2.5">
                   <input
                     type="text"
-                    placeholder="Filter by supervisor name or department..."
+                    placeholder="Filter by department head name or department..."
                     value={supervisorSearch}
                     onChange={(e) => setSupervisorSearch(e.target.value)}
                     className="w-full text-xs bg-slate-800/90 text-slate-200 placeholder-slate-400 pl-8 pr-3 py-1.5 rounded-xl border border-slate-700 focus:outline-none focus:border-amber-500"
@@ -651,7 +651,7 @@ export default function LandingPortal({
                     })}
                   </div>
                   {filteredSupervisors.length === 0 && (
-                    <div className="text-center text-xs text-slate-500 py-4">No supervisors found.</div>
+                    <div className="text-center text-xs text-slate-500 py-4">No department heads found.</div>
                   )}
                 </div>
 

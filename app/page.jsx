@@ -550,7 +550,7 @@ export default function HomePage() {
 
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-        <Clock className="w-3 h-3" /> Pending Supervisor
+        <Clock className="w-3 h-3" /> Pending Department Head
       </span>
     );
   };
@@ -636,7 +636,7 @@ export default function HomePage() {
                         onChange={(e) => setSelectedDeptFilter(e.target.value)}
                         className="bg-transparent text-amber-900 dark:text-amber-200 font-semibold focus:outline-none text-xs"
                       >
-                        <option value="ALL">All Supervised Depts ({supervisorDepartments.length})</option>
+                        <option value="ALL">All Assigned Depts ({supervisorDepartments.length})</option>
                         {supervisorDepartments.map((deptName) => (
                           <option key={deptName} value={deptName} className="dark:bg-slate-800">
                             {deptName}
@@ -653,7 +653,7 @@ export default function HomePage() {
                         <Building2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                         <span>{currentUser.department || 'Department'}</span>
                         <span className="text-[10px] bg-sky-200 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300 px-1.5 py-0.5 rounded font-mono font-semibold">
-                          {currentUser.role === 'supervisor' ? 'Supervisor' : 'Department'}
+                          {currentUser.role === 'supervisor' ? 'Department Head' : 'Department'}
                         </span>
                       </div>
                     </div>
@@ -668,7 +668,7 @@ export default function HomePage() {
                       className="bg-transparent text-slate-700 dark:text-slate-200 font-medium focus:outline-none text-xs"
                     >
                       <option value="ALL">All Statuses</option>
-                      <option value="PENDING_SUPERVISOR">Pending Supervisor</option>
+                      <option value="PENDING_SUPERVISOR">Pending Department Head</option>
                       <option value="PENDING_MANAGEMENT">Pending Management</option>
                       <option value="APPROVED">Approved (Stores Ready)</option>
                       <option value="ISSUED">Issued & Locked</option>
@@ -886,7 +886,7 @@ export default function HomePage() {
               >
                 <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
                   {currentUser.role === 'management_niranjan' || currentUser.role === 'management_vinod'
-                    ? 'Supervisor Approved Total'
+                    ? 'Dept. Head Approved Total'
                     : 'Total Listed'}
                 </div>
                 <div className="text-xl font-black text-slate-900 dark:text-white">{displayMrns.length}</div>
@@ -954,7 +954,7 @@ export default function HomePage() {
                         : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                   >
-                    <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase">Pending Supervisor</div>
+                    <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase">Pending Dept. Head</div>
                     <div className="text-xl font-black text-amber-700 dark:text-amber-400">
                       {displayMrns.filter((m) => m.status === 'PENDING_SUPERVISOR').length}
                     </div>
@@ -1051,9 +1051,9 @@ export default function HomePage() {
                                     ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
                                 }`}
-                                title={m.supervisorApproval?.approved ? `Supervisor: ${m.supervisorApproval.approvedBy}` : 'Supervisor: Pending'}
+                                title={m.supervisorApproval?.approved ? `Department Head: ${m.supervisorApproval.approvedBy}` : 'Department Head: Pending'}
                               >
-                                Sup {m.supervisorApproval?.approved ? '✓' : '...'}
+                                Head {m.supervisorApproval?.approved ? '✓' : '...'}
                               </span>
                               <span
                                 className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${

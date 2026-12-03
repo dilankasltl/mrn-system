@@ -40,17 +40,17 @@ export async function POST(req, { params }) {
           isIssued: false,
         }));
       }
-      mrn.supervisorApproval = { approved: true, approvedBy: approvedBy || 'Supervisor', approvedAt: now, comments: comments || '' };
+      mrn.supervisorApproval = { approved: true, approvedBy: approvedBy || 'Department Head', approvedAt: now, comments: comments || '' };
       mrn.status = 'SUPERVISOR_APPROVED';
       await mrn.save();
       // Automated WhatsApp notification to Mr. Niranjan (+94777726392)
       await sendSupervisorApprovalWhatsApp({
         mrn,
-        supervisorName: approvedBy || 'Supervisor',
+        supervisorName: approvedBy || 'Department Head',
       }).catch((err) => console.error('Automated WhatsApp send failed:', err));
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'niranjan') {
-      if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Supervisor approval must be completed first.' }, { status: 400 });
+      if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });
       mrn.niranjanApproval = { approved: true, approvedBy: approvedBy || 'Mr. Niranjan', approvedAt: now, comments: comments || '' };
       mrn.status = mrn.vinodApproval?.approved ? 'APPROVED' : 'NIRANJAN_APPROVED';
       await mrn.save();
@@ -62,7 +62,7 @@ export async function POST(req, { params }) {
       }).catch((err) => console.error('Automated WhatsApp to Mr. Vinod failed:', err));
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'vinod') {
-      if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Supervisor approval must be completed first.' }, { status: 400 });
+      if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });
       const niranjanDone = Boolean(mrn.niranjanApproval?.approved);
       mrn.vinodApproval = { approved: true, approvedBy: approvedBy || 'Mr. Vinod', approvedAt: now, comments: comments || '', withoutNiranjan: !niranjanDone };
       mrn.status = 'APPROVED';

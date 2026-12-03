@@ -32,21 +32,21 @@ export async function POST(req, { params }) {
       );
     }
 
-    // 1. Must have supervisor approval
+    // 1. Must have Department Head approval
     if (!mrn.supervisorApproval?.approved) {
       return NextResponse.json(
-        { success: false, error: 'Cannot issue materials: Supervisor approval has not been granted yet.' },
+        { success: false, error: 'Cannot issue materials: Department Head approval has not been granted yet.' },
         { status: 400 }
       );
     }
 
-    // 2. CRITICAL: Supervisor approval alone is NOT enough! Must have Management approval (Mr. Vinod / APPROVED status)
+    // 2. CRITICAL: Department Head approval alone is NOT enough! Must have Management approval (Mr. Vinod / APPROVED status)
     const isManagementApproved = mrn.vinodApproval?.approved || mrn.status === 'APPROVED';
     if (!isManagementApproved) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Cannot issue materials: Management authorization (Mr. Vinod) is required. Supervisor approval alone is not authorized for Stores issuance.',
+          error: 'Cannot issue materials: Management authorization (Mr. Vinod) is required. Department Head approval alone is not authorized for Stores issuance.',
         },
         { status: 400 }
       );

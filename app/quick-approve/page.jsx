@@ -171,7 +171,7 @@ function QuickApproveContent() {
             </div>
             <div className="bg-slate-800/50 p-3 rounded-2xl border border-slate-800">
               <span className="text-[10px] text-slate-400 uppercase flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Supervisor
+                <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Department Head
               </span>
               <p className="font-bold text-emerald-400 mt-0.5">
                 {mrn?.supervisorApproval?.approvedBy || 'Approved'}

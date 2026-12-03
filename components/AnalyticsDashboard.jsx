@@ -302,7 +302,7 @@ export default function AnalyticsDashboard({
   // Status breakdown data for Pie Chart
   const statusCounts = useMemo(() => {
     return {
-      'Pending Supervisor': filteredMRNs.filter((m) => m.status === 'PENDING_SUPERVISOR').length,
+      'Pending Dept. Head': filteredMRNs.filter((m) => m.status === 'PENDING_SUPERVISOR').length,
       'Pending Mr. Niranjan': filteredMRNs.filter(
         (m) => m.supervisorApproval?.approved && !m.niranjanApproval?.approved && m.status !== 'ISSUED'
       ).length,
@@ -337,7 +337,7 @@ export default function AnalyticsDashboard({
                 {isDepartmentRole
                   ? `${currentUser?.department} Department Analytics & History`
                   : isSupervisor
-                  ? `Supervisor Analytics — ${currentUser?.name}`
+                  ? `Department Head Analytics — ${currentUser?.name}`
                   : 'Plant-wide MRN Analytics & Reports'}
               </h2>
             </div>
@@ -507,7 +507,7 @@ export default function AnalyticsDashboard({
                 className="bg-transparent text-slate-700 dark:text-slate-200 font-medium focus:outline-none text-xs"
               >
                 <option value="ALL">All Approvals</option>
-                <option value="SUPERVISOR">Supervisor Approved</option>
+                <option value="SUPERVISOR">Department Head Approved</option>
                 <option value="NIRANJAN">Mr. Niranjan Approved</option>
                 <option value="VINOD">Mr. Vinod Approved</option>
               </select>

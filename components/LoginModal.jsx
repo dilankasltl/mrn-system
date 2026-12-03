@@ -279,7 +279,7 @@ export default function LoginModal({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button type="button" onClick={() => handleSelectRoleCategory('supervisors')} className={`p-2.5 rounded-xl border text-xs text-center transition flex flex-col items-center justify-center gap-1 ${selectedRoleCategory === 'supervisors' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold shadow-sm' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300'}`}>
               <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span className="block truncate font-semibold">Supervisors</span>
+              <span className="block truncate font-semibold">Department Heads</span>
             </button>
             <button type="button" onClick={() => handleSelectRoleCategory('niranjan')} className={`p-2.5 rounded-xl border text-xs text-center transition flex flex-col items-center justify-center gap-1 ${selectedRoleCategory === 'niranjan' ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold shadow-sm' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300'}`}>
               <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -300,12 +300,12 @@ export default function LoginModal({
           <div className="mb-4 p-3 bg-amber-50/60 dark:bg-slate-800/80 rounded-2xl border border-amber-300 dark:border-amber-500/40 animate-in fade-in duration-150">
             <div className="flex items-center justify-between mb-2 pb-1 border-b border-amber-200 dark:border-slate-700">
               <span className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5" /> Select Your Supervisor Account
+                <Users className="w-3.5 h-3.5" /> Select Your Department Head Account
               </span>
-              <span className="text-[10px] text-slate-500">{filteredSupervisors.length} supervisors</span>
+              <span className="text-[10px] text-slate-500">{filteredSupervisors.length} department heads</span>
             </div>
             <div className="relative mb-2">
-              <input type="text" placeholder="Search supervisor or department..." value={supervisorSearch} onChange={(e) => setSupervisorSearch(e.target.value)} className="w-full text-xs bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder-slate-400 pl-7 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none" />
+              <input type="text" placeholder="Search department head or department..." value={supervisorSearch} onChange={(e) => setSupervisorSearch(e.target.value)} className="w-full text-xs bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder-slate-400 pl-7 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none" />
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2 pointer-events-none" />
             </div>
             <div className="max-h-56 overflow-y-auto pr-1">
@@ -326,7 +326,7 @@ export default function LoginModal({
                 })}
               </div>
               {filteredSupervisors.length === 0 && (
-                <div className="text-center text-xs text-slate-400 py-3">No supervisors found.</div>
+                <div className="text-center text-xs text-slate-400 py-3">No department heads found.</div>
               )}
             </div>
             {selectedSupervisor && (
