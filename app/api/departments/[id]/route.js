@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import Department from '@/models/Department';
 import { syncDepartmentHeadUsers } from '@/lib/seedUsers';
+import { deduplicateSupervisors } from '@/lib/supervisorUtils';
 
 export async function PUT(req, { params }) {
   try {
@@ -14,7 +15,7 @@ export async function PUT(req, { params }) {
     if (name !== undefined) dept.name = name.trim();
     if (code !== undefined) dept.code = code.trim();
     if (category !== undefined) dept.category = category.trim();
-    if (supervisors !== undefined) dept.supervisors = supervisors;
+    if (supervisors !== undefined) dept.supervisors = deduplicateSupervisors(supervisors);
     if (active !== undefined) dept.active = active;
     await dept.save();
     if (supervisors !== undefined) {

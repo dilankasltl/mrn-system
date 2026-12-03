@@ -19,6 +19,7 @@ import {
   Package,
 } from 'lucide-react';
 import seedItems from '@/lib/seedItems.json';
+import { isSameSupervisor } from '@/lib/supervisorUtils';
 
 export default function MRNDetailsModal({
   mrn,
@@ -361,13 +362,9 @@ export default function MRNDetailsModal({
     if (currentUser.department && currentUser.department === mrn.department) return true;
     
     // Match via departments configuration (e.g. Mr. Ravimal / Mr. Dhammika for Shift A, B, C, Production, etc.)
-    const supName = currentUser.name?.toLowerCase().trim();
     const deptObj = (departments || []).find((d) => d.name === mrn.department);
     if (deptObj && deptObj.supervisors) {
-      return deptObj.supervisors.some((s) => {
-        const sName = s.name?.toLowerCase().trim();
-        return sName && (sName === supName || sName.includes(supName) || supName.includes(sName));
-      });
+      return deptObj.supervisors.some((s) => isSameSupervisor(s.name, currentUser.name));
     }
     return false;
   };

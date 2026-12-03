@@ -18,6 +18,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { SUPERVISORS_DATA } from './LandingPortal';
+import { normalizeSupervisorKey, formatSupervisorName } from '@/lib/supervisorUtils';
 
 export default function LoginModal({
   isOpen,
@@ -65,28 +66,33 @@ export default function LoginModal({
 
   if (!isOpen) return null;
 
-  // Build supervisor list from departments data (each unique supervisor person shown once with their departments)
+  // Build supervisor list from departments data (each unique supervisor person shown once with all their departments)
   const uniqueSupervisors = useMemo(() => {
     const map = new Map();
     departments.forEach((dept) => {
       (dept.supervisors || []).forEach((sup) => {
-        const normName = sup.name.trim();
-        const match = SUPERVISORS_DATA.find((sd) => sd.name === normName && sd.department === dept.name) ||
-          SUPERVISORS_DATA.find((sd) => sd.name === normName);
-        const firstWord = normName.replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.)\s*/i, '').trim().split(/\s+/)[0];
+        const displayName = formatSupervisorName(sup.name);
+        const personKey = normalizeSupervisorKey(displayName);
+        if (!personKey) return;
+
+        const match =
+          SUPERVISORS_DATA.find((sd) => normalizeSupervisorKey(sd.name) === personKey && sd.department === dept.name) ||
+          SUPERVISORS_DATA.find((sd) => normalizeSupervisorKey(sd.name) === personKey);
+
+        const firstWord = personKey.split(/\s+/)[0];
         const username = match?.username || firstWord.toLowerCase();
         const capitalized = firstWord ? firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase() : '';
         const defaultPass = match?.defaultPass || `${capitalized}@123`;
 
-        if (!map.has(normName)) {
-          map.set(normName, {
-            name: normName,
+        if (!map.has(personKey)) {
+          map.set(personKey, {
+            name: match?.name || displayName,
             username,
             defaultPass,
             departments: [dept.name],
           });
         } else {
-          const entry = map.get(normName);
+          const entry = map.get(personKey);
           if (!entry.departments.includes(dept.name)) {
             entry.departments.push(dept.name);
           }
@@ -315,7 +321,7 @@ export default function LoginModal({
                 {filteredSupervisors.map((s) => {
                   const isSelected = selectedSupervisor?.username === s.username;
                   return (
-                    <button key={s.username} type="button" onClick={() => handleSelectSupervisor(s)} className={`p-2 rounded-xl border text-left transition flex items-center justify-between text-xs ${isSelected ? 'border-amber-500 bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'}`}>
+                    <button key={`${s.username}-${s.name}`} type="button" onClick={() => handleSelectSupervisor(s)} className={`p-2 rounded-xl border text-left transition flex items-center justify-between text-xs ${isSelected ? 'border-amber-500 bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'}`}>
                       <div className="truncate pr-1">
                         <div className="font-semibold leading-tight">{s.name}</div>
                         <div className="text-[10px] text-amber-600 dark:text-amber-400 truncate mt-0.5">

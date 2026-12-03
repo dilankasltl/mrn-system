@@ -10,6 +10,7 @@ import AdminPanel from '@/components/AdminPanel';
 import ItemMasterPanel from '@/components/ItemMasterPanel';
 import LoginModal from '@/components/LoginModal';
 import NotificationToast from '@/components/NotificationToast';
+import { isSameSupervisor } from '@/lib/supervisorUtils';
 import {
   Search,
   Filter,
@@ -141,13 +142,9 @@ export default function HomePage() {
   // Supervised departments for supervisor role
   const supervisorDepartments = useMemo(() => {
     if (currentUser?.role !== 'supervisor') return [];
-    const supName = currentUser?.name?.toLowerCase().trim();
     const matched = departments
       .filter((d) =>
-        (d.supervisors || []).some((s) => {
-          const sName = s.name?.toLowerCase().trim();
-          return sName && (sName === supName || sName.includes(supName) || supName.includes(sName));
-        })
+        (d.supervisors || []).some((s) => isSameSupervisor(s.name, currentUser?.name))
       )
       .map((d) => d.name);
     if (matched.length > 0) return Array.from(new Set(matched)).sort();
@@ -198,13 +195,9 @@ export default function HomePage() {
         if (selectedDeptFilter && selectedDeptFilter !== 'ALL') {
           params.append('department', selectedDeptFilter);
         } else {
-          const supName = activeUser.name?.toLowerCase().trim();
           const matched = (departments || [])
             .filter((d) =>
-              (d.supervisors || []).some((s) => {
-                const sName = s.name?.toLowerCase().trim();
-                return sName && (sName === supName || sName.includes(supName) || supName.includes(sName));
-              })
+              (d.supervisors || []).some((s) => isSameSupervisor(s.name, activeUser.name))
             )
             .map((d) => d.name);
           const depts = matched.length > 0 ? matched : (activeUser.department ? [activeUser.department] : []);

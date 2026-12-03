@@ -19,6 +19,7 @@ import {
   Home,
   Package,
 } from 'lucide-react';
+import { isSameSupervisor } from '@/lib/supervisorUtils';
 
 export default function Navbar({
   currentUser,
@@ -85,13 +86,9 @@ export default function Navbar({
     if (!mrns || mrns.length === 0) return [];
 
     if (currentUser.role === 'supervisor') {
-      const supName = currentUser.name?.toLowerCase().trim();
       const supDepts = (departments || [])
         .filter((d) =>
-          (d.supervisors || []).some((s) => {
-            const sName = s.name?.toLowerCase().trim();
-            return sName && (sName === supName || sName.includes(supName) || supName.includes(sName));
-          })
+          (d.supervisors || []).some((s) => isSameSupervisor(s.name, currentUser.name))
         )
         .map((d) => d.name);
       const authorizedDepts = supDepts.length > 0 ? supDepts : [currentUser.department];

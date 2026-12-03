@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/mongodb';
 import Department from '@/models/Department';
 import { INITIAL_DEPARTMENTS } from '@/lib/seedData';
 import { syncDepartmentHeadUsers } from '@/lib/seedUsers';
+import { deduplicateSupervisors } from '@/lib/supervisorUtils';
 
 export async function GET() {
   try {
@@ -27,7 +28,7 @@ export async function POST(req) {
     if (!name || !name.trim()) return NextResponse.json({ success: false, error: 'Department name is required' }, { status: 400 });
     const existing = await Department.findOne({ name: name.trim() });
     if (existing) return NextResponse.json({ success: false, error: 'Department already exists' }, { status: 400 });
-    const supList = Array.isArray(supervisors) ? supervisors : [];
+    const supList = deduplicateSupervisors(supervisors);
     const newDept = await Department.create({
       name: name.trim(),
       code: code ? code.trim() : undefined,

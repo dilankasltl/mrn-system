@@ -20,6 +20,7 @@ import {
   ChevronDown,
   X,
 } from 'lucide-react';
+import { normalizeSupervisorKey, formatSupervisorName } from '@/lib/supervisorUtils';
 
 export const SUPERVISORS_DATA = [
   { username: 'dilanka', name: 'Mr. Dilanka', department: 'Engineering', defaultPass: 'Dilanka@123' },
@@ -104,28 +105,33 @@ export default function LandingPortal({
     (d.category && d.category.toLowerCase().includes(deptSearch.toLowerCase()))
   );
 
-  // Build supervisor list from departments data (each unique supervisor person shown once with their departments)
+  // Build supervisor list from departments data (each unique supervisor person shown once with all their departments)
   const uniqueSupervisors = useMemo(() => {
     const map = new Map();
     departments.forEach((dept) => {
       (dept.supervisors || []).forEach((sup) => {
-        const normName = sup.name.trim();
-        const match = SUPERVISORS_DATA.find((sd) => sd.name === normName && sd.department === dept.name) ||
-          SUPERVISORS_DATA.find((sd) => sd.name === normName);
-        const firstWord = normName.replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.)\s*/i, '').trim().split(/\s+/)[0];
+        const displayName = formatSupervisorName(sup.name);
+        const personKey = normalizeSupervisorKey(displayName);
+        if (!personKey) return;
+
+        const match =
+          SUPERVISORS_DATA.find((sd) => normalizeSupervisorKey(sd.name) === personKey && sd.department === dept.name) ||
+          SUPERVISORS_DATA.find((sd) => normalizeSupervisorKey(sd.name) === personKey);
+
+        const firstWord = personKey.split(/\s+/)[0];
         const username = match?.username || firstWord.toLowerCase();
         const capitalized = firstWord ? firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase() : '';
         const defaultPass = match?.defaultPass || `${capitalized}@123`;
 
-        if (!map.has(normName)) {
-          map.set(normName, {
-            name: normName,
+        if (!map.has(personKey)) {
+          map.set(personKey, {
+            name: match?.name || displayName,
             username,
             defaultPass,
             departments: [dept.name],
           });
         } else {
-          const entry = map.get(normName);
+          const entry = map.get(personKey);
           if (!entry.departments.includes(dept.name)) {
             entry.departments.push(dept.name);
           }
@@ -632,7 +638,7 @@ export default function LandingPortal({
                       const isSelected = selectedSupervisor?.username === s.username;
                       return (
                         <button
-                          key={s.username}
+                          key={`${s.username}-${s.name}`}
                           type="button"
                           onClick={() => handleSelectSupervisor(s)}
                           className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between text-xs ${

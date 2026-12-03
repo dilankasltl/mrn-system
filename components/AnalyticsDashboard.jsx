@@ -36,6 +36,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { exportMRNsToExcel } from '@/lib/exportExcel';
+import { isSameSupervisor } from '@/lib/supervisorUtils';
 
 const COLORS = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#64748b'];
 
@@ -61,13 +62,9 @@ export default function AnalyticsDashboard({
       return departments.map((d) => d.name);
     }
     if (isSupervisor) {
-      const supName = currentUser?.name?.toLowerCase().trim();
       const matched = departments
         .filter((d) =>
-          (d.supervisors || []).some((s) => {
-            const sName = s.name?.toLowerCase().trim();
-            return sName && (sName === supName || sName.includes(supName) || supName.includes(sName));
-          })
+          (d.supervisors || []).some((s) => isSameSupervisor(s.name, currentUser?.name))
         )
         .map((d) => d.name);
 
