@@ -327,13 +327,15 @@ export default function MRNDetailsModal({
     }
   };
 
-  // Delete Action (Admin only or pending draft)
+  // Delete Action (Admin anytime, or Department / Department Head before Department Head approval)
   const handleDelete = async () => {
     if (!confirm(`Are you sure you want to permanently delete MRN ${mrn.mrnNo}?`)) return;
 
     setLoading(true);
     try {
-      const res = await fetch(`/api/mrn/${mrn._id}?role=${currentUser.role}`, {
+      const params = new URLSearchParams({ role: currentUser.role || '' });
+      if (currentUser.department) params.append('userDept', currentUser.department);
+      const res = await fetch(`/api/mrn/${mrn._id}?${params.toString()}`, {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -395,6 +397,16 @@ export default function MRNDetailsModal({
     isManagementApproved &&
     (currentUser.role === 'admin' || currentUser.role === 'stores');
 
+  const isOwnDepartment =
+    currentUser.role === 'department' &&
+    currentUser.department &&
+    mrn.department &&
+    currentUser.department.toLowerCase().trim() === mrn.department.toLowerCase().trim();
+
+  const canDeleteMRN =
+    currentUser.role === 'admin' ||
+    (!isIssued && !supervisorApproved && (isOwnDepartment || isAuthorizedSupervisor()));
+
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4 overflow-hidden print:p-0 print:bg-white animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 my-auto print:shadow-none print:border-none transition-colors duration-200 flex flex-col max-h-[94vh] overflow-hidden relative">
@@ -432,6 +444,16 @@ export default function MRNDetailsModal({
           </div>
 
           <div className="flex items-center gap-2 print:hidden">
+            {canDeleteMRN && (
+              <button
+                onClick={handleDelete}
+                disabled={loading}
+                className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition disabled:opacity-50"
+                title={currentUser.role === 'admin' ? 'Delete MRN (Admin)' : 'Delete Pending MRN'}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={() => window.print()}
               className="p-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition"
@@ -439,15 +461,6 @@ export default function MRNDetailsModal({
             >
               <Printer className="w-4 h-4" />
             </button>
-            {currentUser.role === 'admin' && (
-              <button
-                onClick={handleDelete}
-                className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition"
-                title="Delete MRN (Admin only)"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
             {/* Top Close Button (Labeled & Clickable) */}
             <button
               onClick={onClose}

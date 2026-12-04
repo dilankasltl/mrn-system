@@ -74,11 +74,25 @@ export async function DELETE(req, { params }) {
     const { id } = params;
     const { searchParams } = new URL(req.url);
     const role = searchParams.get('role');
+    const userDept = searchParams.get('userDept');
     const mrn = await findMRNByIdOrNo(id);
     if (!mrn) return NextResponse.json({ success: false, error: 'MRN not found' }, { status: 404 });
-    if ((mrn.isLocked || mrn.status === 'ISSUED') && role !== 'admin') {
-      return NextResponse.json({ success: false, error: 'Issued MRNs cannot be deleted. Admin authorization is required.' }, { status: 403 });
+
+    if (role !== 'admin') {
+      if (mrn.isLocked || mrn.status === 'ISSUED') {
+        return NextResponse.json({ success: false, error: 'Issued MRNs cannot be deleted. Admin authorization is required.' }, { status: 403 });
+      }
+      if (mrn.supervisorApproval?.approved) {
+        return NextResponse.json({ success: false, error: 'Cannot delete: This MRN is already approved by Department Head and sent to Management.' }, { status: 403 });
+      }
+      if (role !== 'department' && role !== 'supervisor') {
+        return NextResponse.json({ success: false, error: 'Unauthorized to delete this MRN.' }, { status: 403 });
+      }
+      if (role === 'department' && userDept && mrn.department && userDept.toLowerCase().trim() !== mrn.department.toLowerCase().trim()) {
+        return NextResponse.json({ success: false, error: 'You can only delete MRNs belonging to your own department.' }, { status: 403 });
+      }
     }
+
     await MRN.findByIdAndDelete(mrn._id);
     return NextResponse.json({ success: true, message: `MRN ${mrn.mrnNo} deleted successfully` });
   } catch (error) {
