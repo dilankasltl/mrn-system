@@ -58,7 +58,16 @@ export async function PUT(req, { params }) {
     if (shift) mrn.shift = shift;
     if (generalRemarks !== undefined) mrn.generalRemarks = generalRemarks;
     if (items && Array.isArray(items)) {
-      mrn.items = items.map((it, idx) => ({ itemNo: idx + 1, description: it.description?.trim() || '', requestQty: Number(it.requestQty) || 0, unit: it.unit || 'Nos', issueQty: it.issueQty || 0, remarks: it.remarks || '', isIssued: it.isIssued || false }));
+      mrn.items = items.map((it, idx) => ({
+        itemNo: idx + 1,
+        itemCode: it.itemCode !== undefined ? it.itemCode : (mrn.items[idx]?.itemCode || ''),
+        description: it.description?.trim() || '',
+        requestQty: Number(it.requestQty) || 0,
+        unit: it.unit || 'Nos',
+        issueQty: Number(it.issueQty) || 0,
+        remarks: it.remarks || '',
+        isIssued: it.isIssued !== undefined ? Boolean(it.isIssued) : Number(it.issueQty) > 0,
+      }));
     }
     await mrn.save();
     return NextResponse.json({ success: true, message: 'MRN updated successfully', mrn });
