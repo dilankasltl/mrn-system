@@ -68,6 +68,7 @@ export default function MRNDetailsModal({
   // Synchronize modal state whenever mrn changes
   useEffect(() => {
     if (!mrn) return;
+    const alreadyIssued = mrn.isLocked || mrn.status === 'ISSUED' || mrn.storesIssue?.issued;
     setStoreItems(
       (mrn.items || []).map((it) => ({
         _id: it._id,
@@ -76,7 +77,9 @@ export default function MRNDetailsModal({
         description: it.description,
         requestQty: it.requestQty,
         unit: it.unit || 'Nos',
-        issueQty: it.issueQty !== undefined && it.issueQty > 0 ? it.issueQty : it.requestQty,
+        issueQty: alreadyIssued
+          ? (it.issueQty !== undefined && it.issueQty !== null ? it.issueQty : 0)
+          : (it.issueQty !== undefined && it.issueQty !== null && it.issueQty > 0 ? it.issueQty : it.requestQty),
         remarks: it.remarks || '',
         isIssued: it.isIssued || false,
       }))
@@ -1165,19 +1168,32 @@ export default function MRNDetailsModal({
           </div>
         </div>
 
-        {/* Sticky Modal Bottom Footer with Close Window Button */}
-        <div className="sticky bottom-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md z-30 px-5 sm:px-7 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 print:hidden">
+        {/* Sticky Modal Bottom Footer with Save & Close Window Buttons */}
+        <div className="sticky bottom-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md z-30 px-5 sm:px-7 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 print:hidden">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             MRN: <span className="font-mono font-bold text-slate-800 dark:text-white">{mrn.mrnNo}</span> ({mrn.department})
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex items-center gap-2 px-5 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white dark:bg-slate-700 dark:hover:bg-slate-600 text-xs font-bold rounded-xl shadow-md transition"
-          >
-            <X className="w-4 h-4" />
-            <span>Close Window</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {canAdminEditIssuedQty && (
+              <button
+                type="button"
+                onClick={handleAdminSaveIssuedQty}
+                disabled={loading}
+                className="flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs font-bold rounded-xl shadow-md transition disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                <span>Save Issued QTY</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-2 px-5 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white dark:bg-slate-700 dark:hover:bg-slate-600 text-xs font-bold rounded-xl shadow-md transition"
+            >
+              <X className="w-4 h-4" />
+              <span>Close Window</span>
+            </button>
+          </div>
         </div>
 
         {/* Floating Supervisor Catalog Autocomplete Dropdown */}
