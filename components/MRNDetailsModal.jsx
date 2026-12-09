@@ -17,9 +17,11 @@ import {
   Plus,
   Trash,
   Package,
+  FileSpreadsheet,
 } from 'lucide-react';
 import seedItems from '@/lib/seedItems.json';
 import { isSameSupervisor } from '@/lib/supervisorUtils';
+import { exportMRNsToExcel } from '@/lib/exportExcel';
 
 export default function MRNDetailsModal({
   mrn,
@@ -469,6 +471,19 @@ export default function MRNDetailsModal({
     currentUser.role === 'admin' ||
     (!isIssued && !supervisorApproved && (isOwnDepartment || isAuthorizedSupervisor()));
 
+  const canExportExcel = currentUser?.role === 'stores' || currentUser?.role === 'admin';
+
+  const handleExportSingleMRN = () => {
+    const exportObj = {
+      ...mrn,
+      items: storeItems && storeItems.length > 0 ? storeItems : mrn.items,
+    };
+    exportMRNsToExcel([exportObj], {
+      title: mrn.mrnNo || 'MRN',
+      department: mrn.department || 'All',
+    });
+  };
+
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4 overflow-hidden print:p-0 print:bg-white animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 my-auto print:shadow-none print:border-none transition-colors duration-200 flex flex-col max-h-[94vh] overflow-hidden relative">
@@ -514,6 +529,17 @@ export default function MRNDetailsModal({
                 title={currentUser.role === 'admin' ? 'Delete MRN (Admin)' : 'Delete Pending MRN'}
               >
                 <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+            {canExportExcel && (
+              <button
+                type="button"
+                onClick={handleExportSingleMRN}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition"
+                title="Download Excel (.xlsx) for this MRN"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span className="hidden sm:inline">Excel</span>
               </button>
             )}
             <button
