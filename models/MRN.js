@@ -11,6 +11,7 @@ const MRNItemSchema = new mongoose.Schema(
     remarks: { type: String, default: '', trim: true },
     isIssued: { type: Boolean, default: false },
     issuedAt: { type: Date },
+    sapEntered: { type: Boolean, default: false },
   },
   { _id: true }
 );

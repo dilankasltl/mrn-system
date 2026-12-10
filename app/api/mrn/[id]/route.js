@@ -67,6 +67,7 @@ export async function PUT(req, { params }) {
         issueQty: Number(it.issueQty) || 0,
         remarks: it.remarks || '',
         isIssued: it.isIssued !== undefined ? Boolean(it.isIssued) : Number(it.issueQty) > 0,
+        sapEntered: it.sapEntered !== undefined ? Boolean(it.sapEntered) : Boolean(mrn.items[idx]?.sapEntered),
       }));
     }
     await mrn.save();

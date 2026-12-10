@@ -84,6 +84,7 @@ export default function MRNDetailsModal({
           : (it.issueQty !== undefined && it.issueQty !== null && it.issueQty > 0 ? it.issueQty : it.requestQty),
         remarks: it.remarks || '',
         isIssued: it.isIssued || false,
+        sapEntered: Boolean(it.sapEntered),
       }))
     );
     setSupervisorItems(
@@ -249,6 +250,42 @@ export default function MRNDetailsModal({
       updated[index].remarks = 'Not Issued';
     }
     setStoreItems(updated);
+  };
+
+  // Stores / Admin: Toggle optional SAP tick per item (persisted in MongoDB anytime)
+  const handleToggleSapTick = async (index) => {
+    const target = storeItems[index];
+    if (!target) return;
+    const nextVal = !target.sapEntered;
+
+    // Optimistic UI update
+    const updated = [...storeItems];
+    updated[index] = { ...target, sapEntered: nextVal };
+    setStoreItems(updated);
+
+    try {
+      const res = await fetch(`/api/mrn/${mrn._id}/sap`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: currentUser.role,
+          itemId: target._id,
+          itemNo: target.itemNo,
+          sapEntered: nextVal,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save SAP tick');
+      }
+      if (onMRNUpdated) onMRNUpdated(data.mrn);
+    } catch (err) {
+      // Revert on failure
+      const reverted = [...storeItems];
+      reverted[index] = { ...target, sapEntered: !nextVal };
+      setStoreItems(reverted);
+      setError(err.message || 'Could not update SAP status');
+    }
   };
 
   // Admin: Save updated Material Issued QTY on any MRN (including Issued & Locked)
@@ -472,6 +509,7 @@ export default function MRNDetailsModal({
     (!isIssued && !supervisorApproved && (isOwnDepartment || isAuthorizedSupervisor()));
 
   const canExportExcel = currentUser?.role === 'stores' || currentUser?.role === 'admin';
+  const canToggleSapTick = currentUser?.role === 'stores' || currentUser?.role === 'admin';
 
   const handleExportSingleMRN = () => {
     const exportObj = {
@@ -764,6 +802,11 @@ export default function MRNDetailsModal({
                 <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
                     <tr>
+                      {canToggleSapTick && (
+                        <th className="py-2.5 px-2.5 w-12 text-center print:hidden" title="Optional: Mark item as entered into SAP">
+                          SAP
+                        </th>
+                      )}
                       <th className="py-2.5 px-3 w-10 text-center">#</th>
                       <th className="py-2.5 px-3 w-40">Item No. / Code</th>
                       <th className="py-2.5 px-3">Description</th>
@@ -779,6 +822,17 @@ export default function MRNDetailsModal({
 
                       return (
                         <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition">
+                          {canToggleSapTick && (
+                            <td className="py-2.5 px-2.5 text-center print:hidden">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(item.sapEntered)}
+                                onChange={() => handleToggleSapTick(idx)}
+                                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 accent-emerald-600 cursor-pointer"
+                                title={item.sapEntered ? 'Entered in SAP (click to uncheck)' : 'Mark as entered in SAP'}
+                              />
+                            </td>
+                          )}
                           <td className="py-2.5 px-3 text-center font-bold text-slate-400">
                             {item.itemNo}
                           </td>
