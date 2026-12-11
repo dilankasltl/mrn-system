@@ -26,8 +26,15 @@ export async function POST(req, { params }) {
     const mrn = await findMRN(id);
     if (!mrn) return NextResponse.json({ success: false, error: 'MRN not found' }, { status: 404 });
     if (mrn.isLocked || mrn.status === 'ISSUED') return NextResponse.json({ success: false, error: 'Cannot modify approval: MRN is already issued and locked.' }, { status: 400 });
+    if (mrn.status === 'REJECTED') return NextResponse.json({ success: false, error: 'Cannot modify approval: MRN has already been rejected.' }, { status: 400 });
     const now = new Date();
     if (approvalType === 'supervisor') {
+      if (mrn.supervisorApproval?.approved) {
+        return NextResponse.json(
+          { success: false, error: `Already approved by Department Head (${mrn.supervisorApproval.approvedBy || 'Department Head'}). Please refresh.` },
+          { status: 400 }
+        );
+      }
       if (body.items && Array.isArray(body.items)) {
         mrn.items = body.items.filter((it) => it.description && it.description.trim() !== '').map((it, idx) => ({
           itemNo: idx + 1,
@@ -57,6 +64,12 @@ export async function POST(req, { params }) {
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'niranjan') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });
+      if (mrn.niranjanApproval?.approved) {
+        return NextResponse.json(
+          { success: false, error: 'Already approved by Mr. Niranjan. Please refresh.' },
+          { status: 400 }
+        );
+      }
       mrn.niranjanApproval = { approved: true, approvedBy: approvedBy || 'Mr. Niranjan', approvedAt: now, comments: comments || '' };
       mrn.status = mrn.vinodApproval?.approved ? 'APPROVED' : 'NIRANJAN_APPROVED';
       await mrn.save();
@@ -69,6 +82,12 @@ export async function POST(req, { params }) {
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'vinod') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });
+      if (mrn.vinodApproval?.approved) {
+        return NextResponse.json(
+          { success: false, error: 'Already approved by Mr. Vinod. Please refresh.' },
+          { status: 400 }
+        );
+      }
       const niranjanDone = Boolean(mrn.niranjanApproval?.approved);
       mrn.vinodApproval = { approved: true, approvedBy: approvedBy || 'Mr. Vinod', approvedAt: now, comments: comments || '', withoutNiranjan: !niranjanDone };
       mrn.status = 'APPROVED';
