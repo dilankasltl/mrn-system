@@ -41,7 +41,13 @@ export async function POST(req, { params }) {
         }));
       }
       mrn.supervisorApproval = { approved: true, approvedBy: approvedBy || 'Department Head', approvedAt: now, comments: comments || '' };
-      mrn.status = 'SUPERVISOR_APPROVED';
+      if (mrn.vinodApproval?.approved) {
+        mrn.status = 'APPROVED';
+      } else if (mrn.niranjanApproval?.approved) {
+        mrn.status = 'NIRANJAN_APPROVED';
+      } else {
+        mrn.status = 'SUPERVISOR_APPROVED';
+      }
       await mrn.save();
       // Automated WhatsApp notification to Mr. Niranjan (+94777726392)
       await sendSupervisorApprovalWhatsApp({

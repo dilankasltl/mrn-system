@@ -541,7 +541,7 @@ export default function MRNDetailsModal({
                   <span className="flex items-center gap-1 px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 rounded-full text-[11px] font-bold">
                     <Lock className="w-3.5 h-3.5" /> ISSUED & LOCKED
                   </span>
-                ) : mrn.status === 'APPROVED' ? (
+                ) : mrn.status === 'APPROVED' || (supervisorApproved && vinodApproved) ? (
                   <span className="flex items-center gap-1 px-2.5 py-0.5 bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 rounded-full text-[11px] font-bold">
                     <CheckCircle className="w-3.5 h-3.5" /> APPROVED (Stores Ready)
                   </span>

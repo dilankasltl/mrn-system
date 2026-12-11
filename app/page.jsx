@@ -517,7 +517,7 @@ export default function HomePage() {
       );
     }
 
-    if (mrn.status === 'APPROVED') {
+    if (mrn.status === 'APPROVED' || (mrn.supervisorApproval?.approved && mrn.vinodApproval?.approved)) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
           <CheckCircle className="w-3 h-3" /> Approved (Stores Ready)
