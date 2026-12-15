@@ -341,9 +341,7 @@ export default function MRNDetailsModal({
 
     let approver = currentUser.name;
     if (actionType === 'supervisor') approver = supervisorApproverName;
-    if (actionType === 'niranjan') {
-      approver = isDhammikaActingNiranjan ? 'Mr. Dhammika (Acting for Mr. Niranjan)' : 'Mr. Niranjan';
-    }
+    if (actionType === 'niranjan') approver = 'Mr. Niranjan';
     if (actionType === 'vinod') approver = 'Mr. Vinod';
 
     try {

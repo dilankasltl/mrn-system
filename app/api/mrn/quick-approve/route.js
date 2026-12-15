@@ -40,9 +40,7 @@ export async function GET(req) {
     const approverName =
       role === 'supervisor'
         ? 'Mr. Dhammika'
-        : role === 'niranjan_dhammika'
-        ? 'Mr. Dhammika (Acting for Mr. Niranjan)'
-        : role === 'niranjan'
+        : role === 'niranjan' || role === 'niranjan_dhammika'
         ? 'Mr. Niranjan'
         : 'Mr. Vinod';
 
@@ -103,9 +101,7 @@ export async function POST(req) {
     const approverName =
       role === 'supervisor'
         ? 'Mr. Dhammika'
-        : role === 'niranjan_dhammika'
-        ? 'Mr. Dhammika (Acting for Mr. Niranjan)'
-        : role === 'niranjan'
+        : role === 'niranjan' || role === 'niranjan_dhammika'
         ? 'Mr. Niranjan'
         : 'Mr. Vinod';
     const now = new Date();
