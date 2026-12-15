@@ -48,7 +48,10 @@ function QuickApproveContent() {
         setMrn(data.mrn);
         setApproverName(data.approverName);
 
-        if (role === 'niranjan' && data.mrn?.niranjanApproval?.approved) {
+        if (role === 'supervisor' && data.mrn?.supervisorApproval?.approved) {
+          setResultType('already');
+          setResultMsg(`Already approved by ${data.mrn.supervisorApproval.approvedBy || 'Department Head'}.`);
+        } else if (role === 'niranjan' && data.mrn?.niranjanApproval?.approved) {
           setResultType('already');
           setResultMsg(`Already approved by Mr. Niranjan.`);
         } else if (role === 'vinod' && data.mrn?.vinodApproval?.approved) {
@@ -174,7 +177,9 @@ function QuickApproveContent() {
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Department Head
               </span>
               <p className="font-bold text-emerald-400 mt-0.5">
-                {mrn?.supervisorApproval?.approvedBy || 'Approved'}
+                {mrn?.supervisorApproval?.approved
+                  ? mrn.supervisorApproval.approvedBy || 'Approved'
+                  : 'Pending Approval'}
               </p>
             </div>
             <div className="bg-slate-800/50 p-3 rounded-2xl border border-slate-800">

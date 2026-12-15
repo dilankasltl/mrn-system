@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import MRN from '@/models/MRN';
 import { verifyApprovalToken } from '@/lib/approvalToken';
-import { sendNiranjanApprovalWhatsApp } from '@/lib/whatsapp';
+import { sendSupervisorApprovalWhatsApp, sendNiranjanApprovalWhatsApp } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ export async function GET(req) {
     const role = searchParams.get('role');
     const token = searchParams.get('token');
 
-    if (!['niranjan', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
+    if (!['supervisor', 'niranjan', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
       return NextResponse.json(
         { success: false, error: 'Invalid or unauthorized approval link.' },
         { status: 403 }
@@ -32,10 +32,13 @@ export async function GET(req) {
       return NextResponse.json({ success: false, error: 'MRN not found.' }, { status: 404 });
     }
 
+    const approverName =
+      role === 'supervisor' ? 'Mr. Dhammika' : role === 'niranjan' ? 'Mr. Niranjan' : 'Mr. Vinod';
+
     return NextResponse.json({
       success: true,
       role,
-      approverName: role === 'niranjan' ? 'Mr. Niranjan' : 'Mr. Vinod',
+      approverName,
       mrn,
     });
   } catch (error) {
@@ -49,7 +52,7 @@ export async function POST(req) {
     const body = await req.json();
     const { mrnNo, role, token, action = 'approve', comments = '' } = body;
 
-    if (!['niranjan', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
+    if (!['supervisor', 'niranjan', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
       return NextResponse.json(
         { success: false, error: 'Invalid or unauthorized approval link.' },
         { status: 403 }
@@ -69,14 +72,15 @@ export async function POST(req) {
       );
     }
 
-    if (!mrn.supervisorApproval?.approved) {
+    if (role !== 'supervisor' && !mrn.supervisorApproval?.approved) {
       return NextResponse.json(
         { success: false, error: 'Department Head approval must be completed first.' },
         { status: 400 }
       );
     }
 
-    const approverName = role === 'niranjan' ? 'Mr. Niranjan' : 'Mr. Vinod';
+    const approverName =
+      role === 'supervisor' ? 'Mr. Dhammika' : role === 'niranjan' ? 'Mr. Niranjan' : 'Mr. Vinod';
     const now = new Date();
 
     if (action === 'reject') {
@@ -88,6 +92,42 @@ export async function POST(req) {
         success: true,
         action: 'rejected',
         message: `MRN ${mrn.mrnNo} rejected by ${approverName}.`,
+        mrn,
+      });
+    }
+
+    if (role === 'supervisor') {
+      if (mrn.supervisorApproval?.approved) {
+        return NextResponse.json({
+          success: true,
+          alreadyApproved: true,
+          message: `MRN ${mrn.mrnNo} was already approved by ${mrn.supervisorApproval.approvedBy || 'Department Head'}.`,
+          mrn,
+        });
+      }
+      mrn.supervisorApproval = {
+        approved: true,
+        approvedBy: 'Mr. Dhammika',
+        approvedAt: now,
+        comments: comments || '',
+      };
+      if (mrn.vinodApproval?.approved) {
+        mrn.status = 'APPROVED';
+      } else if (mrn.niranjanApproval?.approved) {
+        mrn.status = 'NIRANJAN_APPROVED';
+      } else {
+        mrn.status = 'SUPERVISOR_APPROVED';
+      }
+      await mrn.save();
+
+      await sendSupervisorApprovalWhatsApp({
+        mrn,
+        supervisorName: 'Mr. Dhammika',
+      }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Niranjan failed:', err));
+
+      return NextResponse.json({
+        success: true,
+        message: `MRN ${mrn.mrnNo} approved by Mr. Dhammika! WhatsApp sent to Mr. Niranjan.`,
         mrn,
       });
     }

@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import MRN from '@/models/MRN';
+import Department from '@/models/Department';
 import { generateUniqueMRNNo } from '@/lib/generateMrnNo';
+import { isSameSupervisor } from '@/lib/supervisorUtils';
+import { sendDhammikaNewMRNWhatsApp } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -202,6 +205,21 @@ export async function POST(req) {
       storesIssue: { issued: false },
       isLocked: false,
     });
+
+    // Notify Mr. Dhammika via WhatsApp if he is assigned as Department Head for this department
+    try {
+      const deptDoc = await Department.findOne({ name: newMRN.department }).select('supervisors').lean();
+      const isDhammikaAssigned = (deptDoc?.supervisors || []).some((s) =>
+        isSameSupervisor(s.name, 'Mr. Dhammika')
+      );
+      if (isDhammikaAssigned) {
+        await sendDhammikaNewMRNWhatsApp({ mrn: newMRN }).catch((err) =>
+          console.error('WhatsApp notification to Mr. Dhammika failed:', err)
+        );
+      }
+    } catch (notifyErr) {
+      console.error('Error checking Dept Head WhatsApp notification:', notifyErr);
+    }
 
     return NextResponse.json({
       success: true,
