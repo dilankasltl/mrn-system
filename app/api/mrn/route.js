@@ -5,6 +5,7 @@ import Department from '@/models/Department';
 import { generateUniqueMRNNo } from '@/lib/generateMrnNo';
 import { isSameSupervisor } from '@/lib/supervisorUtils';
 import { sendDhammikaNewMRNWhatsApp } from '@/lib/whatsapp';
+import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,15 +35,34 @@ export async function GET(req) {
       }
     } else if (role === 'supervisor') {
       const supervisorDepts = searchParams.get('supervisorDepts');
+      const dhammikaActing = searchParams.get('dhammikaActing') === '1' && (await getDhammikaNiranjanAccess());
+
       if (department && department !== 'ALL') {
         andConditions.push({ department });
+        if (dhammikaActing) {
+          // If filtering a non-supervised department while acting as Niranjan, only show Dept Head approved
+          const depts = supervisorDepts ? supervisorDepts.split(',').map((s) => s.trim()).filter(Boolean) : [];
+          if (!depts.includes(department)) {
+            andConditions.push({ 'supervisorApproval.approved': true });
+          }
+        }
       } else if (supervisorDepts) {
         const depts = supervisorDepts.split(',').map((s) => s.trim()).filter(Boolean);
-        if (depts.length > 0) {
+        if (dhammikaActing) {
+          andConditions.push({
+            $or: [{ department: { $in: depts } }, { 'supervisorApproval.approved': true }],
+          });
+        } else if (depts.length > 0) {
           andConditions.push({ department: { $in: depts } });
         }
       } else if (userDept && userDept !== 'ALL') {
-        andConditions.push({ department: userDept });
+        if (dhammikaActing) {
+          andConditions.push({
+            $or: [{ department: userDept }, { 'supervisorApproval.approved': true }],
+          });
+        } else {
+          andConditions.push({ department: userDept });
+        }
       }
     } else {
       if (department && department !== 'ALL') {

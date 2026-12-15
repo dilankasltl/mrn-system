@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import MRN from '@/models/MRN';
 import { verifyApprovalToken } from '@/lib/approvalToken';
-import { sendSupervisorApprovalWhatsApp, sendNiranjanApprovalWhatsApp } from '@/lib/whatsapp';
+import {
+  sendSupervisorApprovalWhatsApp,
+  sendDhammikaPlantReviewWhatsApp,
+  sendNiranjanApprovalWhatsApp,
+} from '@/lib/whatsapp';
+import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +24,7 @@ export async function GET(req) {
     const role = searchParams.get('role');
     const token = searchParams.get('token');
 
-    if (!['supervisor', 'niranjan', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
+    if (!['supervisor', 'niranjan', 'niranjan_dhammika', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
       return NextResponse.json(
         { success: false, error: 'Invalid or unauthorized approval link.' },
         { status: 403 }
@@ -33,7 +38,13 @@ export async function GET(req) {
     }
 
     const approverName =
-      role === 'supervisor' ? 'Mr. Dhammika' : role === 'niranjan' ? 'Mr. Niranjan' : 'Mr. Vinod';
+      role === 'supervisor'
+        ? 'Mr. Dhammika'
+        : role === 'niranjan_dhammika'
+        ? 'Mr. Dhammika (Acting for Mr. Niranjan)'
+        : role === 'niranjan'
+        ? 'Mr. Niranjan'
+        : 'Mr. Vinod';
 
     return NextResponse.json({
       success: true,
@@ -52,11 +63,21 @@ export async function POST(req) {
     const body = await req.json();
     const { mrnNo, role, token, action = 'approve', comments = '' } = body;
 
-    if (!['supervisor', 'niranjan', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
+    if (!['supervisor', 'niranjan', 'niranjan_dhammika', 'vinod'].includes(role) || !verifyApprovalToken(mrnNo, role, token)) {
       return NextResponse.json(
         { success: false, error: 'Invalid or unauthorized approval link.' },
         { status: 403 }
       );
+    }
+
+    if (role === 'niranjan_dhammika') {
+      const hasAccess = await getDhammikaNiranjanAccess();
+      if (!hasAccess) {
+        return NextResponse.json(
+          { success: false, error: 'Temporary Management Review access for Mr. Dhammika has been disabled by Admin.' },
+          { status: 403 }
+        );
+      }
     }
 
     await connectToDatabase();
@@ -80,7 +101,13 @@ export async function POST(req) {
     }
 
     const approverName =
-      role === 'supervisor' ? 'Mr. Dhammika' : role === 'niranjan' ? 'Mr. Niranjan' : 'Mr. Vinod';
+      role === 'supervisor'
+        ? 'Mr. Dhammika'
+        : role === 'niranjan_dhammika'
+        ? 'Mr. Dhammika (Acting for Mr. Niranjan)'
+        : role === 'niranjan'
+        ? 'Mr. Niranjan'
+        : 'Mr. Vinod';
     const now = new Date();
 
     if (action === 'reject') {
@@ -125,25 +152,32 @@ export async function POST(req) {
         supervisorName: 'Mr. Dhammika',
       }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Niranjan failed:', err));
 
+      if (await getDhammikaNiranjanAccess()) {
+        await sendDhammikaPlantReviewWhatsApp({
+          mrn,
+          supervisorName: 'Mr. Dhammika',
+        }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Dhammika failed:', err));
+      }
+
       return NextResponse.json({
         success: true,
-        message: `MRN ${mrn.mrnNo} approved by Mr. Dhammika! WhatsApp sent to Mr. Niranjan.`,
+        message: `MRN ${mrn.mrnNo} approved by Mr. Dhammika! WhatsApp sent to Management.`,
         mrn,
       });
     }
 
-    if (role === 'niranjan') {
+    if (role === 'niranjan' || role === 'niranjan_dhammika') {
       if (mrn.niranjanApproval?.approved) {
         return NextResponse.json({
           success: true,
           alreadyApproved: true,
-          message: `MRN ${mrn.mrnNo} was already approved by Mr. Niranjan.`,
+          message: `MRN ${mrn.mrnNo} was already approved by ${mrn.niranjanApproval.approvedBy || 'Mr. Niranjan'}.`,
           mrn,
         });
       }
       mrn.niranjanApproval = {
         approved: true,
-        approvedBy: 'Mr. Niranjan',
+        approvedBy: approverName,
         approvedAt: now,
         comments: comments || '',
       };
@@ -152,13 +186,13 @@ export async function POST(req) {
 
       await sendNiranjanApprovalWhatsApp({
         mrn,
-        approverName: 'Mr. Niranjan',
+        approverName,
         comments: comments || '',
       }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Vinod failed:', err));
 
       return NextResponse.json({
         success: true,
-        message: `MRN ${mrn.mrnNo} approved by Mr. Niranjan! WhatsApp sent to Mr. Vinod.`,
+        message: `MRN ${mrn.mrnNo} approved by ${approverName}! WhatsApp sent to Mr. Vinod.`,
         mrn,
       });
     }

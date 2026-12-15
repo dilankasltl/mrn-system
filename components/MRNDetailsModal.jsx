@@ -32,6 +32,7 @@ export default function MRNDetailsModal({
   onMRNUpdated,
   onMRNDeleted,
   onOpenLogin,
+  dhammikaNiranjanAccess = false,
 }) {
   // Helper to resolve Item No / Code if missing
   const resolveItemCode = (it) => {
@@ -340,7 +341,9 @@ export default function MRNDetailsModal({
 
     let approver = currentUser.name;
     if (actionType === 'supervisor') approver = supervisorApproverName;
-    if (actionType === 'niranjan') approver = 'Mr. Niranjan';
+    if (actionType === 'niranjan') {
+      approver = isDhammikaActingNiranjan ? 'Mr. Dhammika (Acting for Mr. Niranjan)' : 'Mr. Niranjan';
+    }
     if (actionType === 'vinod') approver = 'Mr. Vinod';
 
     try {
@@ -475,11 +478,16 @@ export default function MRNDetailsModal({
     !supervisorApproved &&
     (currentUser.role === 'admin' || isAuthorizedSupervisor());
 
+  const isDhammikaActingNiranjan =
+    dhammikaNiranjanAccess &&
+    currentUser?.role === 'supervisor' &&
+    isSameSupervisor(currentUser?.name, 'Mr. Dhammika');
+
   const canApproveAsNiranjan =
     !isIssued &&
     supervisorApproved &&
     !niranjanApproved &&
-    (currentUser.role === 'admin' || currentUser.role === 'management_niranjan');
+    (currentUser.role === 'admin' || currentUser.role === 'management_niranjan' || isDhammikaActingNiranjan);
 
   const canApproveAsVinod =
     !isIssued &&
@@ -1122,7 +1130,9 @@ export default function MRNDetailsModal({
                 <div className="flex items-center gap-2 mb-2">
                   <UserCheck className="w-4 h-4 text-blue-600" />
                   <h4 className="text-xs font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide">
-                    Mr. Niranjan - Plant Approval
+                    {isDhammikaActingNiranjan
+                      ? 'Mr. Dhammika (Acting for Mr. Niranjan) - Plant Approval'
+                      : 'Mr. Niranjan - Plant Approval'}
                   </h4>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -1138,7 +1148,8 @@ export default function MRNDetailsModal({
                     disabled={loading}
                     className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition shadow shrink-0"
                   >
-                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} Approve as Mr. Niranjan
+                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}{' '}
+                    {isDhammikaActingNiranjan ? 'Approve (Acting for Mr. Niranjan)' : 'Approve as Mr. Niranjan'}
                   </button>
                 </div>
               </div>

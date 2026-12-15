@@ -51,9 +51,9 @@ function QuickApproveContent() {
         if (role === 'supervisor' && data.mrn?.supervisorApproval?.approved) {
           setResultType('already');
           setResultMsg(`Already approved by ${data.mrn.supervisorApproval.approvedBy || 'Department Head'}.`);
-        } else if (role === 'niranjan' && data.mrn?.niranjanApproval?.approved) {
+        } else if ((role === 'niranjan' || role === 'niranjan_dhammika') && data.mrn?.niranjanApproval?.approved) {
           setResultType('already');
-          setResultMsg(`Already approved by Mr. Niranjan.`);
+          setResultMsg(`Already approved by ${data.mrn.niranjanApproval.approvedBy || 'Mr. Niranjan'}.`);
         } else if (role === 'vinod' && data.mrn?.vinodApproval?.approved) {
           setResultType('already');
           setResultMsg(`Already approved by Mr. Vinod.`);

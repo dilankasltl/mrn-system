@@ -4,8 +4,10 @@ import MRN from '@/models/MRN';
 import mongoose from 'mongoose';
 import {
   sendSupervisorApprovalWhatsApp,
+  sendDhammikaPlantReviewWhatsApp,
   sendNiranjanApprovalWhatsApp,
 } from '@/lib/whatsapp';
+import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
 
 async function findMRN(id) {
   if (!id) return null;
@@ -61,6 +63,13 @@ export async function POST(req, { params }) {
         mrn,
         supervisorName: approvedBy || 'Department Head',
       }).catch((err) => console.error('Automated WhatsApp send failed:', err));
+      // If temporary Mr. Niranjan access is enabled for Mr. Dhammika, also notify Mr. Dhammika
+      if (await getDhammikaNiranjanAccess()) {
+        await sendDhammikaPlantReviewWhatsApp({
+          mrn,
+          supervisorName: approvedBy || 'Department Head',
+        }).catch((err) => console.error('Automated WhatsApp to Mr. Dhammika failed:', err));
+      }
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'niranjan') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });

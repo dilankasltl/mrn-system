@@ -98,6 +98,7 @@ export default function HomePage() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [approvalHistoryFilter, setApprovalHistoryFilter] = useState('ALL'); // 'ALL' | 'MY_APPROVALS' | 'PENDING_ME'
+  const [dhammikaNiranjanAccess, setDhammikaNiranjanAccess] = useState(true);
 
   // Live Toast Notifications & Sound State
   const [toasts, setToasts] = useState([]);
@@ -139,6 +140,31 @@ export default function HomePage() {
     }
   }, []);
 
+  // Fetch temporary access setting (Mr. Dhammika acting for Mr. Niranjan)
+  const fetchAccessSetting = useCallback(async () => {
+    try {
+      const res = await fetch('/api/settings');
+      const data = await res.json();
+      if (data.success) {
+        setDhammikaNiranjanAccess(Boolean(data.dhammikaNiranjanAccess));
+      }
+    } catch (err) {
+      console.error('Failed to load settings', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAccessSetting();
+  }, [fetchAccessSetting]);
+
+  const isDhammikaActingNiranjan = useMemo(
+    () =>
+      dhammikaNiranjanAccess &&
+      currentUser?.role === 'supervisor' &&
+      isSameSupervisor(currentUser?.name, 'Mr. Dhammika'),
+    [dhammikaNiranjanAccess, currentUser?.role, currentUser?.name]
+  );
+
   // Supervised departments for supervisor role
   const supervisorDepartments = useMemo(() => {
     if (currentUser?.role !== 'supervisor') return [];
@@ -170,12 +196,19 @@ export default function HomePage() {
     } else if (currentUser?.role === 'supervisor') {
       if (selectedDeptFilter && selectedDeptFilter !== 'ALL') {
         list = list.filter((m) => m.department === selectedDeptFilter);
+        if (isDhammikaActingNiranjan && !supervisorDepartments.includes(selectedDeptFilter)) {
+          list = list.filter((m) => m.supervisorApproval?.approved === true);
+        }
+      } else if (isDhammikaActingNiranjan) {
+        list = list.filter(
+          (m) => supervisorDepartments.includes(m.department) || m.supervisorApproval?.approved === true
+        );
       } else if (supervisorDepartments.length > 0) {
         list = list.filter((m) => supervisorDepartments.includes(m.department));
       }
     }
     return list;
-  }, [mrns, currentUser?.role, currentUser?.department, supervisorDepartments, selectedDeptFilter]);
+  }, [mrns, currentUser?.role, currentUser?.department, supervisorDepartments, selectedDeptFilter, isDhammikaActingNiranjan]);
 
   // Fetch MRNs
   const fetchMRNs = useCallback(async (userOverride = null) => {
@@ -206,6 +239,9 @@ export default function HomePage() {
           } else if (activeUser.department) {
             params.append('department', activeUser.department);
           }
+        }
+        if (dhammikaNiranjanAccess && isSameSupervisor(activeUser.name, 'Mr. Dhammika')) {
+          params.append('dhammikaActing', '1');
         }
       } else {
         params.append('department', activeUser.department || 'Production');
@@ -1133,6 +1169,11 @@ export default function HomePage() {
             mrns={mrns}
             onSelectMRN={(m) => setSelectedMRN(m)}
             onRefreshMRNs={fetchMRNs}
+            dhammikaNiranjanAccess={dhammikaNiranjanAccess}
+            onAccessSettingChanged={(val) => {
+              setDhammikaNiranjanAccess(val);
+              fetchMRNs();
+            }}
           />
         )}
 
@@ -1172,6 +1213,7 @@ export default function HomePage() {
         onClose={() => setSelectedMRN(null)}
         currentUser={currentUser}
         departments={departments}
+        dhammikaNiranjanAccess={dhammikaNiranjanAccess}
         onMRNUpdated={(updatedMRN) => {
           setSelectedMRN(updatedMRN);
           setMrns(mrns.map((m) => (m._id === updatedMRN._id ? updatedMRN : m)));

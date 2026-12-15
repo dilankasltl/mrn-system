@@ -25,6 +25,8 @@ export default function AdminPanel({
   mrns,
   onSelectMRN,
   onRefreshMRNs,
+  dhammikaNiranjanAccess: initialDhammikaAccess = true,
+  onAccessSettingChanged,
 }) {
   const [showModal, setShowModal] = useState(false);
   const [editingDeptId, setEditingDeptId] = useState(null);
@@ -36,6 +38,40 @@ export default function AdminPanel({
   const [supervisors, setSupervisors] = useState(['']);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
+  const [dhammikaAccess, setDhammikaAccess] = useState(initialDhammikaAccess);
+  const [togglingAccess, setTogglingAccess] = useState(false);
+
+  useEffect(() => {
+    setDhammikaAccess(initialDhammikaAccess);
+  }, [initialDhammikaAccess]);
+
+  const handleToggleDhammikaAccess = async () => {
+    const nextVal = !dhammikaAccess;
+    setTogglingAccess(true);
+    setMsg('');
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'admin',
+          dhammikaNiranjanAccess: nextVal,
+          updatedBy: 'System Admin',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update access setting');
+      }
+      setDhammikaAccess(data.dhammikaNiranjanAccess);
+      setMsg(`✅ ${data.message}`);
+      if (onAccessSettingChanged) onAccessSettingChanged(data.dhammikaNiranjanAccess);
+    } catch (err) {
+      setMsg(`❌ ${err.message || 'Error updating setting'}`);
+    } finally {
+      setTogglingAccess(false);
+    }
+  };
 
   // WhatsApp Gateway Connection State (for Admin QR Reconnect)
   const [waStatus, setWaStatus] = useState({
@@ -257,6 +293,61 @@ export default function AdminPanel({
           {msg}
         </div>
       )}
+
+      {/* Temporary Access Control: Mr. Dhammika Acting for Mr. Niranjan */}
+      <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`p-2.5 rounded-2xl shrink-0 ${
+                dhammikaAccess
+                  ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+              }`}
+            >
+              <Users className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Temporary Access: Mr. Dhammika (Acting for Mr. Niranjan)
+                </h3>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                    dhammikaAccess
+                      ? 'bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {dhammikaAccess ? 'ACTIVE — Dual Approval Enabled' : 'OFF — Dept. Head Only'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {dhammikaAccess
+                  ? 'Currently ON: Both Mr. Niranjan and Mr. Dhammika receive WhatsApp messages & Portal Management Review access. Either can approve to forward to Mr. Vinod.'
+                  : 'Currently OFF: Only Mr. Niranjan receives Management Review WhatsApp messages & access. Mr. Dhammika has Department Head access only.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleDhammikaAccess}
+            disabled={togglingAccess}
+            className={`px-4 py-2.5 text-xs font-bold rounded-xl shadow transition shrink-0 active:scale-95 disabled:opacity-50 ${
+              dhammikaAccess
+                ? 'bg-red-600 hover:bg-red-500 text-white'
+                : 'bg-blue-600 hover:bg-blue-500 text-white'
+            }`}
+          >
+            {togglingAccess
+              ? 'Updating...'
+              : dhammikaAccess
+              ? 'Disable Temporary Access'
+              : 'Enable Temporary Access'}
+          </button>
+        </div>
+      </div>
 
       {/* WhatsApp Notification Gateway & QR Reconnect Panel */}
       <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
