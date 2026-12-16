@@ -7,8 +7,7 @@ import {
   sendDhammikaPlantReviewWhatsApp,
   sendNiranjanApprovalWhatsApp,
 } from '@/lib/whatsapp';
-import { getDhammikaNiranjanAccess, getDhammikaDeptHeadAccess } from '@/app/api/settings/route';
-import { isSameSupervisor } from '@/lib/supervisorUtils';
+import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
 
 async function findMRN(id) {
   if (!id) return null;
@@ -32,12 +31,6 @@ export async function POST(req, { params }) {
     if (mrn.status === 'REJECTED') return NextResponse.json({ success: false, error: 'Cannot modify approval: MRN has already been rejected.' }, { status: 400 });
     const now = new Date();
     if (approvalType === 'supervisor') {
-      if (isSameSupervisor(approvedBy, 'Mr. Dhammika') && !(await getDhammikaDeptHeadAccess())) {
-        return NextResponse.json(
-          { success: false, error: 'Department Head approval access for Mr. Dhammika has been deactivated by Admin.' },
-          { status: 403 }
-        );
-      }
       if (mrn.supervisorApproval?.approved) {
         return NextResponse.json(
           { success: false, error: `Already approved by Department Head (${mrn.supervisorApproval.approvedBy || 'Department Head'}). Please refresh.` },

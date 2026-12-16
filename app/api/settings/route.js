@@ -85,8 +85,8 @@ export async function POST(req) {
       );
       messages.push(
         nextDeptVal
-          ? 'Mr. Dhammika Department Head approval & WhatsApp notifications activated.'
-          : 'Mr. Dhammika Department Head approval & WhatsApp notifications deactivated.'
+          ? 'Mr. Dhammika Department Head WhatsApp alerts activated.'
+          : 'Mr. Dhammika Department Head WhatsApp alerts deactivated (Portal login approval remains active).'
       );
     }
 

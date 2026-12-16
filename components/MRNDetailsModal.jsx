@@ -509,9 +509,6 @@ export default function MRNDetailsModal({
   // Check if supervisor is authorized for this department:
   const isAuthorizedSupervisor = () => {
     if (currentUser?.role !== 'supervisor') return false;
-    if (isSameSupervisor(currentUser?.name, 'Mr. Dhammika') && !dhammikaDeptHeadAccess) {
-      return false;
-    }
     // Direct match with user's primary department
     if (currentUser.department && currentUser.department === mrn.department) return true;
     

@@ -398,7 +398,7 @@ export default function AdminPanel({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Department Head Approval: Mr. Dhammika
+                  Department Head WhatsApp Alerts: Mr. Dhammika
                 </h3>
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
@@ -407,13 +407,13 @@ export default function AdminPanel({
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  {dhammikaDeptHeadAccess ? 'ACTIVE — Dept. Head Enabled' : 'DEACTIVATED — Dept. Head Off'}
+                  {dhammikaDeptHeadAccess ? 'ACTIVE — WhatsApp Alerts On' : 'OFF — Portal Login Only'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 {dhammikaDeptHeadAccess
-                  ? 'Currently ACTIVE: Mr. Dhammika receives WhatsApp notifications for his departments and can approve MRNs as Department Head.'
-                  : 'Currently DEACTIVATED: Mr. Dhammika will NOT receive Department Head WhatsApp notifications and cannot approve as Department Head.'}
+                  ? 'Currently ACTIVE: Mr. Dhammika receives WhatsApp notifications for his departments and can approve via WhatsApp or Portal.'
+                  : 'Currently OFF: Mr. Dhammika will NOT receive Department Head WhatsApp notifications, but can still approve by logging into the Portal.'}
               </p>
             </div>
           </div>
@@ -431,8 +431,8 @@ export default function AdminPanel({
             {togglingDeptHeadAccess
               ? 'Updating...'
               : dhammikaDeptHeadAccess
-              ? 'Deactivate Dept. Head'
-              : 'Activate Dept. Head'}
+              ? 'Turn Off WhatsApp Alerts'
+              : 'Turn On WhatsApp Alerts'}
           </button>
         </div>
       </div>
