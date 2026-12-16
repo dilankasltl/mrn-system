@@ -35,6 +35,7 @@ export default function MRNDetailsModal({
   onMRNDeleted,
   onOpenLogin,
   dhammikaNiranjanAccess = false,
+  dhammikaDeptHeadAccess = true,
 }) {
   // Helper to resolve Item No / Code if missing
   const resolveItemCode = (it) => {
@@ -508,6 +509,9 @@ export default function MRNDetailsModal({
   // Check if supervisor is authorized for this department:
   const isAuthorizedSupervisor = () => {
     if (currentUser?.role !== 'supervisor') return false;
+    if (isSameSupervisor(currentUser?.name, 'Mr. Dhammika') && !dhammikaDeptHeadAccess) {
+      return false;
+    }
     // Direct match with user's primary department
     if (currentUser.department && currentUser.department === mrn.department) return true;
     

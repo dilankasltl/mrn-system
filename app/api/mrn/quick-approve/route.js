@@ -7,7 +7,7 @@ import {
   sendDhammikaPlantReviewWhatsApp,
   sendNiranjanApprovalWhatsApp,
 } from '@/lib/whatsapp';
-import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
+import { getDhammikaNiranjanAccess, getDhammikaDeptHeadAccess } from '@/app/api/settings/route';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +29,16 @@ export async function GET(req) {
         { success: false, error: 'Invalid or unauthorized approval link.' },
         { status: 403 }
       );
+    }
+
+    if (role === 'supervisor') {
+      const hasDeptHeadAccess = await getDhammikaDeptHeadAccess();
+      if (!hasDeptHeadAccess) {
+        return NextResponse.json(
+          { success: false, error: 'Department Head approval access for Mr. Dhammika has been deactivated by Admin.' },
+          { status: 403 }
+        );
+      }
     }
 
     await connectToDatabase();
@@ -66,6 +76,26 @@ export async function POST(req) {
         { success: false, error: 'Invalid or unauthorized approval link.' },
         { status: 403 }
       );
+    }
+
+    if (role === 'supervisor') {
+      const hasDeptHeadAccess = await getDhammikaDeptHeadAccess();
+      if (!hasDeptHeadAccess) {
+        return NextResponse.json(
+          { success: false, error: 'Department Head approval access for Mr. Dhammika has been deactivated by Admin.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    if (role === 'supervisor') {
+      const hasDeptHeadAccess = await getDhammikaDeptHeadAccess();
+      if (!hasDeptHeadAccess) {
+        return NextResponse.json(
+          { success: false, error: 'Department Head approval access for Mr. Dhammika has been deactivated by Admin.' },
+          { status: 403 }
+        );
+      }
     }
 
     if (role === 'niranjan_dhammika') {

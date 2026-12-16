@@ -26,6 +26,7 @@ export default function AdminPanel({
   onSelectMRN,
   onRefreshMRNs,
   dhammikaNiranjanAccess: initialDhammikaAccess = true,
+  dhammikaDeptHeadAccess: initialDhammikaDeptHeadAccess = true,
   onAccessSettingChanged,
 }) {
   const [showModal, setShowModal] = useState(false);
@@ -39,11 +40,17 @@ export default function AdminPanel({
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
   const [dhammikaAccess, setDhammikaAccess] = useState(initialDhammikaAccess);
+  const [dhammikaDeptHeadAccess, setDhammikaDeptHeadAccess] = useState(initialDhammikaDeptHeadAccess);
   const [togglingAccess, setTogglingAccess] = useState(false);
+  const [togglingDeptHeadAccess, setTogglingDeptHeadAccess] = useState(false);
 
   useEffect(() => {
     setDhammikaAccess(initialDhammikaAccess);
   }, [initialDhammikaAccess]);
+
+  useEffect(() => {
+    setDhammikaDeptHeadAccess(initialDhammikaDeptHeadAccess);
+  }, [initialDhammikaDeptHeadAccess]);
 
   const handleToggleDhammikaAccess = async () => {
     const nextVal = !dhammikaAccess;
@@ -65,11 +72,39 @@ export default function AdminPanel({
       }
       setDhammikaAccess(data.dhammikaNiranjanAccess);
       setMsg(`✅ ${data.message}`);
-      if (onAccessSettingChanged) onAccessSettingChanged(data.dhammikaNiranjanAccess);
+      if (onAccessSettingChanged) onAccessSettingChanged(data.dhammikaNiranjanAccess, undefined);
     } catch (err) {
       setMsg(`❌ ${err.message || 'Error updating setting'}`);
     } finally {
       setTogglingAccess(false);
+    }
+  };
+
+  const handleToggleDhammikaDeptHeadAccess = async () => {
+    const nextVal = !dhammikaDeptHeadAccess;
+    setTogglingDeptHeadAccess(true);
+    setMsg('');
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'admin',
+          dhammikaDeptHeadAccess: nextVal,
+          updatedBy: 'System Admin',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update Department Head access setting');
+      }
+      setDhammikaDeptHeadAccess(data.dhammikaDeptHeadAccess);
+      setMsg(`✅ ${data.message}`);
+      if (onAccessSettingChanged) onAccessSettingChanged(undefined, data.dhammikaDeptHeadAccess);
+    } catch (err) {
+      setMsg(`❌ ${err.message || 'Error updating setting'}`);
+    } finally {
+      setTogglingDeptHeadAccess(false);
     }
   };
 
@@ -345,6 +380,59 @@ export default function AdminPanel({
               : dhammikaAccess
               ? 'Disable Temporary Access'
               : 'Enable Temporary Access'}
+          </button>
+        </div>
+
+        {/* Department Head Approval Control: Mr. Dhammika */}
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`p-2.5 rounded-2xl shrink-0 ${
+                dhammikaDeptHeadAccess
+                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+              }`}
+            >
+              <Shield className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Department Head Approval: Mr. Dhammika
+                </h3>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                    dhammikaDeptHeadAccess
+                      ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {dhammikaDeptHeadAccess ? 'ACTIVE — Dept. Head Enabled' : 'DEACTIVATED — Dept. Head Off'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {dhammikaDeptHeadAccess
+                  ? 'Currently ACTIVE: Mr. Dhammika receives WhatsApp notifications for his departments and can approve MRNs as Department Head.'
+                  : 'Currently DEACTIVATED: Mr. Dhammika will NOT receive Department Head WhatsApp notifications and cannot approve as Department Head.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleDhammikaDeptHeadAccess}
+            disabled={togglingDeptHeadAccess}
+            className={`px-4 py-2.5 text-xs font-bold rounded-xl shadow transition shrink-0 active:scale-95 disabled:opacity-50 ${
+              dhammikaDeptHeadAccess
+                ? 'bg-red-600 hover:bg-red-500 text-white'
+                : 'bg-amber-600 hover:bg-amber-500 text-white'
+            }`}
+          >
+            {togglingDeptHeadAccess
+              ? 'Updating...'
+              : dhammikaDeptHeadAccess
+              ? 'Deactivate Dept. Head'
+              : 'Activate Dept. Head'}
           </button>
         </div>
       </div>

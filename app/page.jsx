@@ -99,6 +99,7 @@ export default function HomePage() {
   const [customEndDate, setCustomEndDate] = useState('');
   const [approvalHistoryFilter, setApprovalHistoryFilter] = useState('ALL'); // 'ALL' | 'MY_APPROVALS' | 'PENDING_ME'
   const [dhammikaNiranjanAccess, setDhammikaNiranjanAccess] = useState(true);
+  const [dhammikaDeptHeadAccess, setDhammikaDeptHeadAccess] = useState(true);
 
   // Live Toast Notifications & Sound State
   const [toasts, setToasts] = useState([]);
@@ -147,6 +148,9 @@ export default function HomePage() {
       const data = await res.json();
       if (data.success) {
         setDhammikaNiranjanAccess(Boolean(data.dhammikaNiranjanAccess));
+        if (data.dhammikaDeptHeadAccess !== undefined) {
+          setDhammikaDeptHeadAccess(Boolean(data.dhammikaDeptHeadAccess));
+        }
       }
     } catch (err) {
       console.error('Failed to load settings', err);
@@ -1170,8 +1174,10 @@ export default function HomePage() {
             onSelectMRN={(m) => setSelectedMRN(m)}
             onRefreshMRNs={fetchMRNs}
             dhammikaNiranjanAccess={dhammikaNiranjanAccess}
-            onAccessSettingChanged={(val) => {
-              setDhammikaNiranjanAccess(val);
+            dhammikaDeptHeadAccess={dhammikaDeptHeadAccess}
+            onAccessSettingChanged={(val, deptVal) => {
+              if (val !== undefined) setDhammikaNiranjanAccess(val);
+              if (deptVal !== undefined) setDhammikaDeptHeadAccess(deptVal);
               fetchMRNs();
             }}
           />
@@ -1214,6 +1220,7 @@ export default function HomePage() {
         currentUser={currentUser}
         departments={departments}
         dhammikaNiranjanAccess={dhammikaNiranjanAccess}
+        dhammikaDeptHeadAccess={dhammikaDeptHeadAccess}
         onMRNUpdated={(updatedMRN) => {
           setSelectedMRN(updatedMRN);
           setMrns(mrns.map((m) => (m._id === updatedMRN._id ? updatedMRN : m)));
