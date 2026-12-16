@@ -18,6 +18,8 @@ import {
   Trash,
   Package,
   FileSpreadsheet,
+  Save,
+  Edit3,
 } from 'lucide-react';
 import seedItems from '@/lib/seedItems.json';
 import { isSameSupervisor } from '@/lib/supervisorUtils';
@@ -56,6 +58,7 @@ export default function MRNDetailsModal({
   const [issuedByName, setIssuedByName] = useState('Stores Officer');
   const [supervisorApproverName, setSupervisorApproverName] = useState('Department Head');
   const [approvalComments, setApprovalComments] = useState('');
+  const [editableRemarks, setEditableRemarks] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -107,11 +110,12 @@ export default function MRNDetailsModal({
       currentUser?.role === 'supervisor' ? currentUser.name : 'Department Head'
     );
     setApprovalComments('');
+    setEditableRemarks(mrn.generalRemarks || '');
     setError('');
     setSuccess('');
     setActiveDropdown(null);
     setSearchResults([]);
-  }, [mrn?._id, mrn?.status, currentUser]);
+  }, [mrn?._id, mrn?.status, mrn?.updatedAt, currentUser]);
 
   // Global click & Escape listener
   useEffect(() => {
@@ -333,6 +337,51 @@ export default function MRNDetailsModal({
     }
   };
 
+  // Save edits (update/add/remove items) before Department Head approval
+  const handleSavePendingEdits = async () => {
+    setError('');
+    setSuccess('');
+    const validItems = supervisorItems.filter((it) => it.description && it.description.trim() !== '');
+    if (validItems.length === 0) {
+      setError('Please enter a description for at least one item.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/mrn/${mrn._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: currentUser.role,
+          userDept: currentUser.department,
+          generalRemarks: editableRemarks,
+          items: validItems.map((it, idx) => ({
+            _id: it._id,
+            itemNo: idx + 1,
+            itemCode: it.itemCode || resolveItemCode(it),
+            description: it.description.trim(),
+            requestQty: Number(it.requestQty) || 0,
+            unit: it.unit ? it.unit.trim().toUpperCase() : 'NOS',
+            issueQty: 0,
+            remarks: it.remarks || '',
+            isIssued: false,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save MRN changes');
+      }
+      setSuccess('MRN updated successfully! Department Head can review the latest items.');
+      if (onMRNUpdated) onMRNUpdated(data.mrn);
+    } catch (err) {
+      setError(err.message || 'Error saving MRN changes');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Perform Approval Action
   const handleApprovalAction = async (actionType) => {
     setError('');
@@ -474,6 +523,7 @@ export default function MRNDetailsModal({
   const canApproveAsSupervisor =
     !isIssued &&
     !supervisorApproved &&
+    mrn.status !== 'REJECTED' &&
     (currentUser.role === 'admin' || isAuthorizedSupervisor());
 
   const isDhammikaActingNiranjan =
@@ -509,6 +559,12 @@ export default function MRNDetailsModal({
     currentUser.department &&
     mrn.department &&
     currentUser.department.toLowerCase().trim() === mrn.department.toLowerCase().trim();
+
+  const canDepartmentEdit =
+    !isIssued &&
+    !supervisorApproved &&
+    mrn.status !== 'REJECTED' &&
+    isOwnDepartment;
 
   const canDeleteMRN =
     currentUser.role === 'admin' ||
@@ -959,6 +1015,160 @@ export default function MRNDetailsModal({
               </div>
             )}
 
+            {/* 0. Department Pre-Approval Edit & Add Items */}
+            {canDepartmentEdit && !canApproveAsSupervisor && (
+              <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-4 rounded-2xl">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <Edit3 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <h4 className="text-xs font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide">
+                      Edit MRN / Add Items (Before Department Head Approval)
+                    </h4>
+                  </div>
+                </div>
+
+                <div className="mb-3 border border-blue-200 dark:border-blue-700 rounded-xl overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs min-w-[620px]">
+                      <thead className="bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-200 font-semibold">
+                        <tr>
+                          <th className="py-2 px-2 w-8 text-center">#</th>
+                          <th className="py-2 px-2 w-36">Item No. / Code</th>
+                          <th className="py-2 px-2">Description (Search or Type)</th>
+                          <th className="py-2 px-2 w-20">Qty</th>
+                          <th className="py-2 px-2 w-20">Unit</th>
+                          <th className="py-2 px-2 w-8"></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-blue-100 dark:divide-blue-800 bg-white dark:bg-slate-900">
+                        {supervisorItems.map((item, idx) => (
+                          <tr key={idx}>
+                            <td className="py-1.5 px-2 text-center text-blue-500 font-bold">{idx + 1}</td>
+                            <td className="py-1.5 px-1">
+                              <input
+                                type="text"
+                                data-supervisor-autocomplete="true"
+                                placeholder="Item Code"
+                                value={item.itemCode || ''}
+                                onFocus={(e) => {
+                                  if (item.itemCode && String(item.itemCode).trim().length >= 1) {
+                                    triggerCatalogSearch(item.itemCode, idx, 'itemCode', e.target);
+                                  }
+                                }}
+                                onChange={(e) =>
+                                  handleSupervisorItemChange(idx, 'itemCode', e.target.value, e.target)
+                                }
+                                className="w-full text-xs font-mono font-bold p-1.5 border border-blue-200 dark:border-blue-700 bg-blue-50/30 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg focus:outline-none uppercase"
+                              />
+                            </td>
+                            <td className="py-1.5 px-1">
+                              <input
+                                type="text"
+                                data-supervisor-autocomplete="true"
+                                placeholder="Search catalog or type description"
+                                value={item.description}
+                                onFocus={(e) => {
+                                  if (item.description && item.description.trim().length >= 1) {
+                                    triggerCatalogSearch(item.description, idx, 'description', e.target);
+                                  }
+                                }}
+                                onChange={(e) =>
+                                  handleSupervisorItemChange(idx, 'description', e.target.value, e.target)
+                                }
+                                className="w-full text-xs p-1.5 border border-blue-200 dark:border-blue-700 bg-blue-50/30 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg focus:outline-none"
+                              />
+                            </td>
+                            <td className="py-1.5 px-1">
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={item.requestQty}
+                                onChange={(e) => {
+                                  const updated = [...supervisorItems];
+                                  updated[idx].requestQty = Number(e.target.value) || 0;
+                                  setSupervisorItems(updated);
+                                }}
+                                className="w-full text-xs p-1.5 border border-blue-200 dark:border-blue-700 bg-blue-50/30 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg focus:outline-none text-center font-bold"
+                              />
+                            </td>
+                            <td className="py-1.5 px-1">
+                              <input
+                                type="text"
+                                value={item.unit}
+                                onChange={(e) => {
+                                  const updated = [...supervisorItems];
+                                  updated[idx].unit = e.target.value;
+                                  setSupervisorItems(updated);
+                                }}
+                                className="w-full text-xs p-1.5 border border-blue-200 dark:border-blue-700 bg-blue-50/30 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg focus:outline-none uppercase text-center font-mono font-bold"
+                              />
+                            </td>
+                            <td className="py-1.5 px-1 text-center">
+                              {supervisorItems.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSupervisorItems(supervisorItems.filter((_, i) => i !== idx));
+                                  }}
+                                  className="text-red-400 hover:text-red-600 transition"
+                                  title="Remove Item"
+                                >
+                                  <Trash className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupervisorItems([
+                      ...supervisorItems,
+                      {
+                        _id: undefined,
+                        itemNo: supervisorItems.length + 1,
+                        itemCode: '',
+                        description: '',
+                        requestQty: 0,
+                        unit: 'NOS',
+                        remarks: '',
+                      },
+                    ]);
+                  }}
+                  className="flex items-center gap-1 text-xs text-blue-700 dark:text-blue-300 font-semibold hover:underline mb-3"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add New Item
+                </button>
+
+                <div className="mb-3">
+                  <input
+                    type="text"
+                    placeholder="General remarks / notes (optional)"
+                    value={editableRemarks}
+                    onChange={(e) => setEditableRemarks(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-blue-300 dark:border-blue-700 rounded-xl focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSavePendingEdits}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition shadow disabled:opacity-50"
+                  >
+                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Save Changes
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* 1. Supervisor Approval Action - WITH EDITABLE ITEMS & AUTOCOMPLETE */}
             {canApproveAsSupervisor && (
               <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl">
@@ -1103,13 +1313,21 @@ export default function MRNDetailsModal({
                     className="text-xs p-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-amber-300 dark:border-amber-700 rounded-xl focus:outline-none"
                   />
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => handleApprovalAction('supervisor')}
                     disabled={loading}
                     className="flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl transition shadow"
                   >
                     {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} Approve as Department Head
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSavePendingEdits}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs font-bold rounded-xl transition"
+                  >
+                    <Save className="w-3.5 h-3.5" /> Save Edits
                   </button>
                   <button
                     onClick={() => handleApprovalAction('reject')}
