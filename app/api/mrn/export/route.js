@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import MRN from '@/models/MRN';
-import * as XLSX from 'xlsx';
+import { buildAuditWorkbook } from '@/lib/buildAuditWorkbook';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,39 +53,13 @@ export async function GET(req) {
     const query = andConditions.length > 0 ? { $and: andConditions } : {};
     const mrns = await MRN.find(query).sort({ createdAt: -1 }).lean();
 
-    const rows = [];
-    mrns.forEach((m) => {
-      const formattedDate = m.date ? new Date(m.date).toLocaleDateString() : '';
-      if (m.items && m.items.length > 0) {
-        m.items.forEach((it) => {
-          rows.push({
-            'MRN Number': m.mrnNo,
-            'Date': formattedDate,
-            'Department': m.department,
-            'Requested By': m.requestedBy,
-            'Shift': m.shift || 'General',
-            'Overall Status': m.status?.replace(/_/g, ' '),
-            'Line No': it.itemNo,
-            'Item No / Code': it.itemCode || '-',
-            'Item Description': it.description,
-            'Inventory UoM': it.unit || 'NOS',
-            'Material Request Qty': it.requestQty,
-            'Material Issued QTY': it.issueQty || 0,
-            'Dept. Head Approved': m.supervisorApproval?.approved ? 'YES' : 'NO',
-            'Dept. Head Name': m.supervisorApproval?.approvedBy || '',
-            'Mr. Niranjan Approved': m.niranjanApproval?.approved ? 'YES' : 'NO',
-            'Mr. Vinod Approved': m.vinodApproval?.approved ? 'YES' : 'NO',
-            'Stores Issued': m.storesIssue?.issued || m.isLocked ? 'YES' : 'NO',
-            'Stores Remarks': m.storesIssue?.storesRemarks || '',
-          });
-        });
-      }
+    const dateRangeLabel =
+      startDate && endDate ? `${startDate}_to_${endDate}` : startDate || endDate || 'All Dates';
+    const workbook = await buildAuditWorkbook(mrns, {
+      department: department || 'All',
+      dateRangeLabel,
     });
-
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'MRN History');
-    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+    const buffer = await workbook.xlsx.writeBuffer();
 
     return new Response(buffer, {
       status: 200,
