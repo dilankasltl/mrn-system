@@ -37,6 +37,16 @@ const StoresIssueDetailSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const WhatsAppMessageSchema = new mongoose.Schema(
+  {
+    role: { type: String, required: true }, // 'supervisor' | 'niranjan' | 'niranjan_dhammika' | 'vinod'
+    chatId: { type: String, required: true },
+    idMessage: { type: String, required: true },
+    sentAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const MRNSchema = new mongoose.Schema(
   {
     mrnNo: {
@@ -110,6 +120,10 @@ const MRNSchema = new mongoose.Schema(
     isLocked: {
       type: Boolean,
       default: false,
+    },
+    whatsappMessages: {
+      type: [WhatsAppMessageSchema],
+      default: [],
     },
   },
   {

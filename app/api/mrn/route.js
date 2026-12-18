@@ -4,7 +4,7 @@ import MRN from '@/models/MRN';
 import Department from '@/models/Department';
 import { generateUniqueMRNNo } from '@/lib/generateMrnNo';
 import { isSameSupervisor } from '@/lib/supervisorUtils';
-import { sendDhammikaNewMRNWhatsApp } from '@/lib/whatsapp';
+import { sendDhammikaNewMRNWhatsApp, recordWhatsAppMessage } from '@/lib/whatsapp';
 import { getDhammikaNiranjanAccess, getDhammikaDeptHeadAccess } from '@/app/api/settings/route';
 
 export const dynamic = 'force-dynamic';
@@ -233,9 +233,14 @@ export async function POST(req) {
         isSameSupervisor(s.name, 'Mr. Dhammika')
       );
       if (isDhammikaAssigned && (await getDhammikaDeptHeadAccess())) {
-        await sendDhammikaNewMRNWhatsApp({ mrn: newMRN }).catch((err) =>
-          console.error('WhatsApp notification to Mr. Dhammika failed:', err)
-        );
+        const waRes = await sendDhammikaNewMRNWhatsApp({ mrn: newMRN }).catch((err) => {
+          console.error('WhatsApp notification to Mr. Dhammika failed:', err);
+          return null;
+        });
+        if (waRes?.success && waRes?.idMessage) {
+          recordWhatsAppMessage(newMRN, 'supervisor', waRes);
+          await newMRN.save();
+        }
       }
     } catch (notifyErr) {
       console.error('Error checking Dept Head WhatsApp notification:', notifyErr);

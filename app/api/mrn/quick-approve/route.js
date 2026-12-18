@@ -6,6 +6,8 @@ import {
   sendSupervisorApprovalWhatsApp,
   sendDhammikaPlantReviewWhatsApp,
   sendNiranjanApprovalWhatsApp,
+  recordWhatsAppMessage,
+  deleteMRNWhatsAppMessages,
 } from '@/lib/whatsapp';
 import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
 
@@ -110,6 +112,7 @@ export async function POST(req) {
       mrn.status = 'REJECTED';
       const rejectNote = `Rejected by ${approverName}${comments ? `: ${comments}` : ''}`;
       mrn.generalRemarks = mrn.generalRemarks ? `${mrn.generalRemarks} | ${rejectNote}` : rejectNote;
+      await deleteMRNWhatsAppMessages(mrn);
       await mrn.save();
       return NextResponse.json({
         success: true,
@@ -143,17 +146,28 @@ export async function POST(req) {
       }
       await mrn.save();
 
-      await sendSupervisorApprovalWhatsApp({
+      await deleteMRNWhatsAppMessages(mrn, ['supervisor']);
+
+      const niranjanRes = await sendSupervisorApprovalWhatsApp({
         mrn,
         supervisorName: 'Mr. Dhammika',
-      }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Niranjan failed:', err));
+      }).catch((err) => {
+        console.error('Quick-approve WhatsApp to Mr. Niranjan failed:', err);
+        return null;
+      });
+      recordWhatsAppMessage(mrn, 'niranjan', niranjanRes);
 
       if (await getDhammikaNiranjanAccess()) {
-        await sendDhammikaPlantReviewWhatsApp({
+        const dhammikaRes = await sendDhammikaPlantReviewWhatsApp({
           mrn,
           supervisorName: 'Mr. Dhammika',
-        }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Dhammika failed:', err));
+        }).catch((err) => {
+          console.error('Quick-approve WhatsApp to Mr. Dhammika failed:', err);
+          return null;
+        });
+        recordWhatsAppMessage(mrn, 'niranjan_dhammika', dhammikaRes);
       }
+      await mrn.save();
 
       return NextResponse.json({
         success: true,
@@ -180,11 +194,18 @@ export async function POST(req) {
       mrn.status = mrn.vinodApproval?.approved ? 'APPROVED' : 'NIRANJAN_APPROVED';
       await mrn.save();
 
-      await sendNiranjanApprovalWhatsApp({
+      await deleteMRNWhatsAppMessages(mrn, ['niranjan', 'niranjan_dhammika']);
+
+      const vinodRes = await sendNiranjanApprovalWhatsApp({
         mrn,
         approverName,
         comments: comments || '',
-      }).catch((err) => console.error('Quick-approve WhatsApp to Mr. Vinod failed:', err));
+      }).catch((err) => {
+        console.error('Quick-approve WhatsApp to Mr. Vinod failed:', err);
+        return null;
+      });
+      recordWhatsAppMessage(mrn, 'vinod', vinodRes);
+      await mrn.save();
 
       return NextResponse.json({
         success: true,
@@ -212,6 +233,7 @@ export async function POST(req) {
       withoutNiranjan: !niranjanDone,
     };
     mrn.status = 'APPROVED';
+    await deleteMRNWhatsAppMessages(mrn, ['vinod', 'niranjan', 'niranjan_dhammika']);
     await mrn.save();
 
     return NextResponse.json({

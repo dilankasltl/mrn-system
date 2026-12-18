@@ -6,6 +6,8 @@ import {
   sendSupervisorApprovalWhatsApp,
   sendDhammikaPlantReviewWhatsApp,
   sendNiranjanApprovalWhatsApp,
+  recordWhatsAppMessage,
+  deleteMRNWhatsAppMessages,
 } from '@/lib/whatsapp';
 import { getDhammikaNiranjanAccess } from '@/app/api/settings/route';
 
@@ -58,18 +60,29 @@ export async function POST(req, { params }) {
         mrn.status = 'SUPERVISOR_APPROVED';
       }
       await mrn.save();
+      await deleteMRNWhatsAppMessages(mrn, ['supervisor']);
       // Automated WhatsApp notification to Mr. Niranjan (+94777726392)
-      await sendSupervisorApprovalWhatsApp({
+      const niranjanRes = await sendSupervisorApprovalWhatsApp({
         mrn,
         supervisorName: approvedBy || 'Department Head',
-      }).catch((err) => console.error('Automated WhatsApp send failed:', err));
+      }).catch((err) => {
+        console.error('Automated WhatsApp send failed:', err);
+        return null;
+      });
+      recordWhatsAppMessage(mrn, 'niranjan', niranjanRes);
+
       // If temporary Mr. Niranjan access is enabled for Mr. Dhammika, also notify Mr. Dhammika
       if (await getDhammikaNiranjanAccess()) {
-        await sendDhammikaPlantReviewWhatsApp({
+        const dhammikaRes = await sendDhammikaPlantReviewWhatsApp({
           mrn,
           supervisorName: approvedBy || 'Department Head',
-        }).catch((err) => console.error('Automated WhatsApp to Mr. Dhammika failed:', err));
+        }).catch((err) => {
+          console.error('Automated WhatsApp to Mr. Dhammika failed:', err);
+          return null;
+        });
+        recordWhatsAppMessage(mrn, 'niranjan_dhammika', dhammikaRes);
       }
+      await mrn.save();
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'niranjan') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });
@@ -81,13 +94,18 @@ export async function POST(req, { params }) {
       }
       mrn.niranjanApproval = { approved: true, approvedBy: approvedBy || 'Mr. Niranjan', approvedAt: now, comments: comments || '' };
       mrn.status = mrn.vinodApproval?.approved ? 'APPROVED' : 'NIRANJAN_APPROVED';
-      await mrn.save();
+      await deleteMRNWhatsAppMessages(mrn, ['niranjan', 'niranjan_dhammika']);
       // Automated WhatsApp notification to Mr. Vinod (+919003874004) for Final Approval
-      await sendNiranjanApprovalWhatsApp({
+      const vinodRes = await sendNiranjanApprovalWhatsApp({
         mrn,
         approverName: approvedBy || 'Mr. Niranjan',
         comments: comments || '',
-      }).catch((err) => console.error('Automated WhatsApp to Mr. Vinod failed:', err));
+      }).catch((err) => {
+        console.error('Automated WhatsApp to Mr. Vinod failed:', err);
+        return null;
+      });
+      recordWhatsAppMessage(mrn, 'vinod', vinodRes);
+      await mrn.save();
       return NextResponse.json({ success: true, message: `Approval recorded successfully for ${mrn.mrnNo}`, mrn });
     } else if (approvalType === 'vinod') {
       if (!mrn.supervisorApproval?.approved) return NextResponse.json({ success: false, error: 'Department Head approval must be completed first.' }, { status: 400 });
@@ -100,9 +118,11 @@ export async function POST(req, { params }) {
       const niranjanDone = Boolean(mrn.niranjanApproval?.approved);
       mrn.vinodApproval = { approved: true, approvedBy: approvedBy || 'Mr. Vinod', approvedAt: now, comments: comments || '', withoutNiranjan: !niranjanDone };
       mrn.status = 'APPROVED';
+      await deleteMRNWhatsAppMessages(mrn, ['vinod', 'niranjan', 'niranjan_dhammika']);
     } else if (approvalType === 'reject') {
       mrn.status = 'REJECTED';
       if (comments) mrn.generalRemarks = `${mrn.generalRemarks ? mrn.generalRemarks + ' | ' : ''}Rejected by ${approvedBy || 'Management'}: ${comments}`;
+      await deleteMRNWhatsAppMessages(mrn);
     } else {
       return NextResponse.json({ success: false, error: 'Invalid approval type' }, { status: 400 });
     }
