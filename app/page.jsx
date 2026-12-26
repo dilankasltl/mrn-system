@@ -351,7 +351,7 @@ export default function HomePage() {
 
   // Fetch all MRNs for track search suggestions and analytics
   useEffect(() => {
-    const allMrnsParams = new URLSearchParams({ limit: '500' });
+    const allMrnsParams = new URLSearchParams({ limit: '5000' });
     if (currentUser?.isAuthenticated) {
       if (currentUser?.role) allMrnsParams.append('role', currentUser.role);
       if (currentUser?.department) allMrnsParams.append('userDept', currentUser.department);
@@ -1144,7 +1144,7 @@ export default function HomePage() {
             onRefresh={() => {
               fetchMRNs();
               fetchStats();
-              const p = new URLSearchParams({ limit: '500' });
+              const p = new URLSearchParams({ limit: '5000' });
               if (currentUser?.role) p.append('role', currentUser.role);
               if (currentUser?.department) p.append('userDept', currentUser.department);
               if (currentUser?.role === 'supervisor' && supervisorDepartments.length > 0) {

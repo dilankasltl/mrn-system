@@ -34,8 +34,9 @@ import {
   Eye,
   X,
   FileText,
+  Package,
 } from 'lucide-react';
-import { exportMRNsToExcel } from '@/lib/exportExcel';
+import { exportMRNsToExcel, exportItemWiseToExcel } from '@/lib/exportExcel';
 import { isSameSupervisor } from '@/lib/supervisorUtils';
 
 const COLORS = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#64748b'];
@@ -104,14 +105,16 @@ export default function AnalyticsDashboard({
     return `${y}-${m}-${day}`;
   };
 
-  // Date filter states: 'all' | 'today' | 'yesterday' | 'this_month' | 'last_month' | 'single' | 'custom'
+  // Date filter states: 'all' | 'today' | 'yesterday' | 'this_month' | 'last_month' | 'month' | 'single' | 'custom'
   const [datePreset, setDatePreset] = useState('all');
   const [singleDate, setSingleDate] = useState(() => getLocalDateStr(new Date()));
+  const [selectedMonth, setSelectedMonth] = useState(() => getLocalDateStr(new Date()).slice(0, 7));
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [approvalFilter, setApprovalFilter] = useState('ALL'); // 'ALL' | 'NIRANJAN' | 'VINOD' | 'SUPERVISOR'
-  const [tableTab, setTableTab] = useState('department'); // 'department' | 'records'
+  const [tableTab, setTableTab] = useState('items'); // 'items' | 'department' | 'records'
   const [recordSearch, setRecordSearch] = useState('');
+  const [itemSearch, setItemSearch] = useState('');
 
   // Step single date back or forward by n days
   const stepSingleDate = (days) => {
@@ -133,6 +136,14 @@ export default function AnalyticsDashboard({
     if (datePreset === 'yesterday') return 'Yesterday';
     if (datePreset === 'this_month') return 'This Month';
     if (datePreset === 'last_month') return 'Last Month';
+    if (datePreset === 'month') {
+      if (!selectedMonth) return 'Selected Month';
+      const [y, m] = selectedMonth.split('-');
+      if (y && m) {
+        return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      }
+      return selectedMonth;
+    }
     if (datePreset === 'single') {
       if (!singleDate) return 'Specific Date';
       const parts = singleDate.split('-');
@@ -149,7 +160,7 @@ export default function AnalyticsDashboard({
       return 'Custom Range';
     }
     return 'Filtered Period';
-  }, [datePreset, singleDate, customStartDate, customEndDate]);
+  }, [datePreset, singleDate, selectedMonth, customStartDate, customEndDate]);
 
   // Extract available departments for dropdown
   const availableDepts = useMemo(() => {
@@ -229,6 +240,11 @@ export default function AnalyticsDashboard({
         return mDate.getFullYear() === lastMonthYear && mDate.getMonth() === lastMonthIndex;
       }
 
+      if (datePreset === 'month') {
+        if (!selectedMonth) return true;
+        return mDateStr.slice(0, 7) === selectedMonth;
+      }
+
       if (datePreset === 'single') {
         if (!singleDate) return true;
         return mDateStr === singleDate;
@@ -250,6 +266,7 @@ export default function AnalyticsDashboard({
     approvalFilter,
     datePreset,
     singleDate,
+    selectedMonth,
     customStartDate,
     customEndDate,
   ]);
@@ -295,6 +312,74 @@ export default function AnalyticsDashboard({
   const deptChartData = useMemo(() => {
     return Object.values(deptDataMap).slice(0, 15);
   }, [deptDataMap]);
+
+  // Item-Wise Aggregation (Total Requested, Stores Issued, and Department Breakdown)
+  const itemSummaryData = useMemo(() => {
+    const map = {};
+    filteredMRNs.forEach((m) => {
+      if (m.status === 'REJECTED') return;
+      const dept = m.department || 'Other';
+      const mrnId = String(m._id || m.mrnNo || '');
+
+      (m.items || []).forEach((it) => {
+        const desc = (it.description || '').trim();
+        if (!desc) return;
+        const rawCode = (it.itemCode || '').trim();
+        const code = rawCode && rawCode !== '-' ? rawCode.toUpperCase() : '-';
+        const key = code !== '-' ? `CODE:${code}` : `DESC:${desc.toLowerCase()}`;
+
+        if (!map[key]) {
+          map[key] = {
+            key,
+            itemCode: code,
+            description: desc,
+            unit: (it.unit || 'NOS').toUpperCase(),
+            totalRequested: 0,
+            totalIssued: 0,
+            mrnIds: new Set(),
+            deptMap: {},
+          };
+        }
+
+        const reqQty = Number(it.requestQty) || 0;
+        const issQty = Number(it.issueQty) || 0;
+
+        map[key].totalRequested += reqQty;
+        map[key].totalIssued += issQty;
+        if (mrnId) map[key].mrnIds.add(mrnId);
+
+        if (!map[key].deptMap[dept]) {
+          map[key].deptMap[dept] = { department: dept, requested: 0, issued: 0 };
+        }
+        map[key].deptMap[dept].requested += reqQty;
+        map[key].deptMap[dept].issued += issQty;
+      });
+    });
+
+    return Object.values(map)
+      .map((entry) => ({
+        key: entry.key,
+        itemCode: entry.itemCode,
+        description: entry.description,
+        unit: entry.unit,
+        totalRequested: entry.totalRequested,
+        totalIssued: entry.totalIssued,
+        mrnCount: entry.mrnIds.size,
+        departments: Object.values(entry.deptMap).sort((a, b) => b.issued - a.issued || b.requested - a.requested),
+      }))
+      .sort((a, b) => b.totalIssued - a.totalIssued || b.totalRequested - a.totalRequested);
+  }, [filteredMRNs]);
+
+  const filteredItemSummary = useMemo(() => {
+    const q = itemSearch.trim().toLowerCase();
+    if (!q) return itemSummaryData;
+    return itemSummaryData.filter(
+      (it) =>
+        it.itemCode.toLowerCase().includes(q) ||
+        it.description.toLowerCase().includes(q) ||
+        (isGlobalRole && it.departments.some((d) => d.department.toLowerCase().includes(q)))
+    );
+  }, [itemSummaryData, itemSearch, isGlobalRole]);
 
   // Status breakdown data for Pie Chart
   const statusCounts = useMemo(() => {
@@ -419,6 +504,7 @@ export default function AnalyticsDashboard({
               { id: 'yesterday', label: 'Yesterday' },
               { id: 'this_month', label: 'This Month' },
               { id: 'last_month', label: 'Last Month' },
+              { id: 'month', label: 'Pick Month', icon: Calendar },
               { id: 'single', label: 'Pick Specific Date', icon: Calendar },
               { id: 'custom', label: 'Date Range', icon: Calendar },
             ].map((p) => {
@@ -429,7 +515,7 @@ export default function AnalyticsDashboard({
                   onClick={() => setDatePreset(p.id)}
                   className={`px-3 py-1.5 rounded-xl font-semibold transition flex items-center gap-1.5 ${
                     datePreset === p.id
-                      ? p.id === 'single' || p.id === 'custom'
+                      ? p.id === 'single' || p.id === 'custom' || p.id === 'month'
                         ? 'bg-indigo-600 text-white shadow-sm font-bold'
                         : 'bg-sky-600 text-white shadow-sm font-bold'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -511,6 +597,32 @@ export default function AnalyticsDashboard({
             </div>
           </div>
         </div>
+
+        {/* Specific Month Picker Bar (shown when 'month' selected) */}
+        {datePreset === 'month' && (
+          <div className="pt-2 flex flex-wrap items-center gap-3 text-xs bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 animate-in fade-in duration-150">
+            <span className="font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              Pick Month:
+            </span>
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-white dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+            />
+            <span className="text-xs font-semibold text-indigo-800 dark:text-indigo-300 ml-1">
+              📅 {activeDateLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDatePreset('all')}
+              className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:underline ml-auto font-medium"
+            >
+              Reset to All Time
+            </button>
+          </div>
+        )}
 
         {/* Specific Date Picker Bar (shown when 'single' selected) */}
         {datePreset === 'single' && (
@@ -747,8 +859,20 @@ export default function AnalyticsDashboard({
       {(viewMode === 'both' || viewMode === 'table') && (
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-colors">
           <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center text-xs font-semibold">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex flex-wrap items-center text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setTableTab('items')}
+                  className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
+                    tableTab === 'items'
+                      ? 'bg-white dark:bg-slate-900 shadow text-slate-900 dark:text-white font-bold'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Package className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  Item-Wise Count ({itemSummaryData.length})
+                </button>
                 <button
                   type="button"
                   onClick={() => setTableTab('department')}
@@ -776,7 +900,35 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            {tableTab === 'department' ? (
+            {tableTab === 'items' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder={isGlobalRole ? 'Search item code, name, dept...' : 'Search item code or name...'}
+                    value={itemSearch}
+                    onChange={(e) => setItemSearch(e.target.value)}
+                    className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none w-52"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportItemWiseToExcel(filteredItemSummary, {
+                      department: selectedDept !== 'ALL' ? selectedDept : isDepartmentRole ? currentUser?.department : 'All',
+                      dateRangeLabel: activeDateLabel,
+                      showDeptBreakdown: isGlobalRole,
+                    })
+                  }
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition shadow-xs"
+                  title="Download Item-Wise Excel Report"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Export Items Excel
+                </button>
+              </div>
+            ) : tableTab === 'department' ? (
               <span className="text-xs text-slate-400">
                 {Object.keys(deptDataMap).length} Active Department{Object.keys(deptDataMap).length === 1 ? '' : 's'}
               </span>
@@ -794,7 +946,77 @@ export default function AnalyticsDashboard({
             )}
           </div>
 
-          {tableTab === 'department' ? (
+          {tableTab === 'items' ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4 w-10 text-center">#</th>
+                    <th className="py-3 px-4 w-32">Item Code</th>
+                    <th className="py-3 px-4">Item Name</th>
+                    <th className="py-3 px-4 w-20 text-center">Unit</th>
+                    <th className="py-3 px-4 w-28 text-center">Requested Qty</th>
+                    <th className="py-3 px-4 w-32 text-center">Issued Qty (Stores)</th>
+                    {isGlobalRole && (
+                      <th className="py-3 px-4">Department-Wise Breakdown</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredItemSummary.length === 0 ? (
+                    <tr>
+                      <td colSpan={isGlobalRole ? 7 : 6} className="py-8 text-center text-slate-400">
+                        No items found for {activeDateLabel}.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredItemSummary.map((it, idx) => (
+                      <tr key={it.key} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+                        <td className="py-3 px-4 text-center text-slate-400 font-mono">{idx + 1}</td>
+                        <td className="py-3 px-4 font-mono font-bold text-slate-700 dark:text-slate-300">
+                          {it.itemCode || '-'}
+                        </td>
+                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                          {it.description}
+                          <span className="ml-2 text-[10px] font-normal text-slate-400">
+                            ({it.mrnCount} MRN{it.mrnCount === 1 ? '' : 's'})
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono text-slate-500 dark:text-slate-400">
+                          {it.unit}
+                        </td>
+                        <td className="py-3 px-4 text-center font-bold text-sky-700 dark:text-sky-400">
+                          {it.totalRequested}
+                        </td>
+                        <td className="py-3 px-4 text-center font-extrabold text-emerald-700 dark:text-emerald-400">
+                          {it.totalIssued}
+                        </td>
+                        {isGlobalRole && (
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap gap-1.5">
+                              {it.departments.map((d) => (
+                                <span
+                                  key={d.department}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                                >
+                                  <span className="font-semibold">{d.department}:</span>
+                                  <span className="text-sky-600 dark:text-sky-400 font-bold">{d.requested}</span>
+                                  <span className="text-slate-400">/</span>
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-bold" title="Stores Issued Qty">
+                                    Iss {d.issued}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : tableTab === 'department' ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
