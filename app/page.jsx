@@ -92,9 +92,19 @@ export default function HomePage() {
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Date and Approval History Filters
-  const [dateFilter, setDateFilter] = useState('ALL'); // 'ALL' | 'TODAY' | 'YESTERDAY' | 'SINGLE' | 'THIS_MONTH' | 'CUSTOM'
-  const [singleDateFilter, setSingleDateFilter] = useState('');
+  const getLocalYMD = (d = new Date()) => {
+    const dt = new Date(d);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  // Date and Approval History Filters (Default to TODAY / Live Date for fast table view)
+  const [dateFilter, setDateFilter] = useState('TODAY'); // 'TODAY' | 'YESTERDAY' | 'SINGLE' | 'MONTH' | 'YEAR' | 'THIS_MONTH' | 'CUSTOM' | 'ALL'
+  const [singleDateFilter, setSingleDateFilter] = useState(() => getLocalYMD());
+  const [monthFilter, setMonthFilter] = useState(() => getLocalYMD().slice(0, 7));
+  const [yearFilter, setYearFilter] = useState(() => String(new Date().getFullYear()));
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [approvalHistoryFilter, setApprovalHistoryFilter] = useState('ALL'); // 'ALL' | 'MY_APPROVALS' | 'PENDING_ME'
@@ -183,36 +193,47 @@ export default function HomePage() {
 
   const supervisorDeptKey = useMemo(() => supervisorDepartments.join(','), [supervisorDepartments]);
 
-  // Safeguarded MRNs list for active view:
-  // Strict Department Isolation: Department users CAN ONLY see their own department's MRNs in the list!
-  const displayMrns = useMemo(() => {
-    let list = mrns;
-
-    if (currentUser?.role === 'department') {
-      const activeDept = currentUser.department;
-      if (activeDept && activeDept !== 'ALL') {
-        list = list.filter(
-          (m) => m.department && m.department.toLowerCase().trim() === activeDept.toLowerCase().trim()
-        );
-      }
-    } else if (currentUser?.role === 'management_niranjan' || currentUser?.role === 'management_vinod') {
-      list = list.filter((m) => m.supervisorApproval?.approved === true);
-    } else if (currentUser?.role === 'supervisor') {
-      if (selectedDeptFilter && selectedDeptFilter !== 'ALL') {
-        list = list.filter((m) => m.department === selectedDeptFilter);
-        if (isDhammikaActingNiranjan && !supervisorDepartments.includes(selectedDeptFilter)) {
-          list = list.filter((m) => m.supervisorApproval?.approved === true);
+  const filterMrnsByRoleAndDept = useCallback(
+    (sourceList) => {
+      let list = sourceList || [];
+      if (currentUser?.role === 'department') {
+        const activeDept = currentUser.department;
+        if (activeDept && activeDept !== 'ALL') {
+          list = list.filter(
+            (m) => m.department && m.department.toLowerCase().trim() === activeDept.toLowerCase().trim()
+          );
         }
-      } else if (isDhammikaActingNiranjan) {
-        list = list.filter(
-          (m) => supervisorDepartments.includes(m.department) || m.supervisorApproval?.approved === true
-        );
-      } else if (supervisorDepartments.length > 0) {
-        list = list.filter((m) => supervisorDepartments.includes(m.department));
+      } else if (currentUser?.role === 'management_niranjan' || currentUser?.role === 'management_vinod') {
+        list = list.filter((m) => m.supervisorApproval?.approved === true);
+      } else if (currentUser?.role === 'supervisor') {
+        if (selectedDeptFilter && selectedDeptFilter !== 'ALL') {
+          list = list.filter((m) => m.department === selectedDeptFilter);
+          if (isDhammikaActingNiranjan && !supervisorDepartments.includes(selectedDeptFilter)) {
+            list = list.filter((m) => m.supervisorApproval?.approved === true);
+          }
+        } else if (isDhammikaActingNiranjan) {
+          list = list.filter(
+            (m) => supervisorDepartments.includes(m.department) || m.supervisorApproval?.approved === true
+          );
+        } else if (supervisorDepartments.length > 0) {
+          list = list.filter((m) => supervisorDepartments.includes(m.department));
+        }
+      } else if (selectedDeptFilter && selectedDeptFilter !== 'ALL') {
+        list = list.filter((m) => m.department === selectedDeptFilter);
       }
-    }
-    return list;
-  }, [mrns, currentUser?.role, currentUser?.department, supervisorDepartments, selectedDeptFilter, isDhammikaActingNiranjan]);
+      return list;
+    },
+    [currentUser?.role, currentUser?.department, supervisorDepartments, selectedDeptFilter, isDhammikaActingNiranjan]
+  );
+
+  // Safeguarded MRNs list for active table view
+  const displayMrns = useMemo(() => filterMrnsByRoleAndDept(mrns), [filterMrnsByRoleAndDept, mrns]);
+
+  // All-Time MRNs list for top KPI cards (always reflects total counts regardless of table date filter)
+  const kpiAllTimeMrns = useMemo(
+    () => filterMrnsByRoleAndDept(allMrns.length > 0 ? allMrns : mrns),
+    [filterMrnsByRoleAndDept, allMrns, mrns]
+  );
 
   // Fetch MRNs
   const fetchMRNs = useCallback(async (userOverride = null) => {
@@ -259,24 +280,40 @@ export default function HomePage() {
         params.append('search', searchQuery.trim());
       }
 
-      // Date filtering params
+      // Date filtering params (local YYYY-MM-DD)
       const now = new Date();
       if (dateFilter === 'TODAY') {
-        const todayStr = now.toISOString().slice(0, 10);
+        const todayStr = getLocalYMD(now);
         params.append('startDate', todayStr);
         params.append('endDate', todayStr);
       } else if (dateFilter === 'YESTERDAY') {
         const yest = new Date(now);
         yest.setDate(yest.getDate() - 1);
-        const yestStr = yest.toISOString().slice(0, 10);
+        const yestStr = getLocalYMD(yest);
         params.append('startDate', yestStr);
         params.append('endDate', yestStr);
       } else if (dateFilter === 'SINGLE' && singleDateFilter) {
         params.append('startDate', singleDateFilter);
         params.append('endDate', singleDateFilter);
+      } else if (dateFilter === 'MONTH' && monthFilter) {
+        const [yStr, mStr] = monthFilter.split('-');
+        const y = Number(yStr);
+        const m = Number(mStr);
+        if (y && m) {
+          const firstDay = getLocalYMD(new Date(y, m - 1, 1));
+          const lastDay = getLocalYMD(new Date(y, m, 0));
+          params.append('startDate', firstDay);
+          params.append('endDate', lastDay);
+        }
+      } else if (dateFilter === 'YEAR' && yearFilter) {
+        const y = Number(yearFilter);
+        if (y) {
+          params.append('startDate', `${y}-01-01`);
+          params.append('endDate', `${y}-12-31`);
+        }
       } else if (dateFilter === 'THIS_MONTH') {
-        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-        const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+        const firstDay = getLocalYMD(new Date(now.getFullYear(), now.getMonth(), 1));
+        const lastDay = getLocalYMD(new Date(now.getFullYear(), now.getMonth() + 1, 0));
         params.append('startDate', firstDay);
         params.append('endDate', lastDay);
       } else if (dateFilter === 'CUSTOM') {
@@ -318,6 +355,8 @@ export default function HomePage() {
     currentUser.name,
     dateFilter,
     singleDateFilter,
+    monthFilter,
+    yearFilter,
     customStartDate,
     customEndDate,
     approvalHistoryFilter,
@@ -530,7 +569,7 @@ export default function HomePage() {
     });
     setSelectedDeptFilter('ALL');
     setApprovalHistoryFilter('ALL');
-    setDateFilter('ALL');
+    setDateFilter('TODAY');
     setViewMode('portal');
   };
 
@@ -716,12 +755,14 @@ export default function HomePage() {
                       onChange={(e) => setDateFilter(e.target.value)}
                       className="bg-transparent text-slate-700 dark:text-slate-200 font-medium focus:outline-none text-xs"
                     >
-                      <option value="ALL">All Dates</option>
-                      <option value="TODAY">Today</option>
+                      <option value="TODAY">Live Date (Today)</option>
                       <option value="YESTERDAY">Yesterday</option>
                       <option value="SINGLE">Specific Date</option>
+                      <option value="MONTH">Specific Month</option>
+                      <option value="YEAR">Specific Year</option>
                       <option value="THIS_MONTH">This Month</option>
                       <option value="CUSTOM">Date Range</option>
+                      <option value="ALL">All Dates</option>
                     </select>
                   </div>
 
@@ -885,6 +926,39 @@ export default function HomePage() {
                   </div>
                 )}
 
+                {/* Specific Month Picker */}
+                {dateFilter === 'MONTH' && (
+                  <div className="flex items-center gap-2 bg-indigo-50/70 dark:bg-indigo-950/30 px-3 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span className="text-indigo-900 dark:text-indigo-300 text-[11px] font-bold">Month:</span>
+                    <input
+                      type="month"
+                      value={monthFilter}
+                      onChange={(e) => setMonthFilter(e.target.value)}
+                      className="bg-transparent text-xs text-slate-900 dark:text-slate-100 font-semibold focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {/* Specific Year Picker */}
+                {dateFilter === 'YEAR' && (
+                  <div className="flex items-center gap-2 bg-indigo-50/70 dark:bg-indigo-950/30 px-3 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span className="text-indigo-900 dark:text-indigo-300 text-[11px] font-bold">Year:</span>
+                    <select
+                      value={yearFilter}
+                      onChange={(e) => setYearFilter(e.target.value)}
+                      className="bg-transparent text-xs text-slate-900 dark:text-slate-100 font-semibold focus:outline-none"
+                    >
+                      {[2024, 2025, 2026, 2027, 2028].map((yr) => (
+                        <option key={yr} value={String(yr)} className="dark:bg-slate-800">
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 {/* Custom Date Range Pickers */}
                 {dateFilter === 'CUSTOM' && (
                   <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700">
@@ -907,7 +981,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Quick Summary Pill Bar */}
+            {/* Quick Summary Pill Bar (Always displays All-Time Totals + current table view count) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div
                 onClick={() => setSelectedStatusFilter('ALL')}
@@ -920,9 +994,16 @@ export default function HomePage() {
                 <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
                   {currentUser.role === 'management_niranjan' || currentUser.role === 'management_vinod'
                     ? 'Dept. Head Approved Total'
-                    : 'Total Listed'}
+                    : 'Total MRNs (All Time)'}
                 </div>
-                <div className="text-xl font-black text-slate-900 dark:text-white">{displayMrns.length}</div>
+                <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                  <div className="text-xl font-black text-slate-900 dark:text-white">{kpiAllTimeMrns.length}</div>
+                  {dateFilter !== 'ALL' && (
+                    <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 bg-sky-100/70 dark:bg-sky-900/40 px-2 py-0.5 rounded-full">
+                      In View: {displayMrns.length}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {currentUser.role === 'management_niranjan' ? (
@@ -934,8 +1015,15 @@ export default function HomePage() {
                     <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase">
                       Pending My Review
                     </div>
-                    <div className="text-xl font-black text-amber-700 dark:text-amber-400">
-                      {displayMrns.filter((m) => !m.niranjanApproval?.approved && m.status !== 'REJECTED' && m.status !== 'ISSUED').length}
+                    <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                      <div className="text-xl font-black text-amber-700 dark:text-amber-400">
+                        {kpiAllTimeMrns.filter((m) => !m.niranjanApproval?.approved && m.status !== 'REJECTED' && m.status !== 'ISSUED').length}
+                      </div>
+                      {dateFilter !== 'ALL' && (
+                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-900/40 px-2 py-0.5 rounded-full">
+                          In View: {displayMrns.filter((m) => !m.niranjanApproval?.approved && m.status !== 'REJECTED' && m.status !== 'ISSUED').length}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -946,8 +1034,15 @@ export default function HomePage() {
                     <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
                       Reviewed by Me
                     </div>
-                    <div className="text-xl font-black text-blue-700 dark:text-blue-400">
-                      {displayMrns.filter((m) => m.niranjanApproval?.approved).length}
+                    <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                      <div className="text-xl font-black text-blue-700 dark:text-blue-400">
+                        {kpiAllTimeMrns.filter((m) => m.niranjanApproval?.approved).length}
+                      </div>
+                      {dateFilter !== 'ALL' && (
+                        <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-100/70 dark:bg-blue-900/40 px-2 py-0.5 rounded-full">
+                          In View: {displayMrns.filter((m) => m.niranjanApproval?.approved).length}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </>
@@ -960,8 +1055,15 @@ export default function HomePage() {
                     <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase">
                       Pending My Approval
                     </div>
-                    <div className="text-xl font-black text-purple-700 dark:text-purple-400">
-                      {displayMrns.filter((m) => !m.vinodApproval?.approved && m.status !== 'REJECTED' && m.status !== 'ISSUED').length}
+                    <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                      <div className="text-xl font-black text-purple-700 dark:text-purple-400">
+                        {kpiAllTimeMrns.filter((m) => !m.vinodApproval?.approved && m.status !== 'REJECTED' && m.status !== 'ISSUED').length}
+                      </div>
+                      {dateFilter !== 'ALL' && (
+                        <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-900/40 px-2 py-0.5 rounded-full">
+                          In View: {displayMrns.filter((m) => !m.vinodApproval?.approved && m.status !== 'REJECTED' && m.status !== 'ISSUED').length}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -972,8 +1074,15 @@ export default function HomePage() {
                     <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
                       Authorized by Me
                     </div>
-                    <div className="text-xl font-black text-blue-700 dark:text-blue-400">
-                      {displayMrns.filter((m) => m.vinodApproval?.approved).length}
+                    <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                      <div className="text-xl font-black text-blue-700 dark:text-blue-400">
+                        {kpiAllTimeMrns.filter((m) => m.vinodApproval?.approved).length}
+                      </div>
+                      {dateFilter !== 'ALL' && (
+                        <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-100/70 dark:bg-blue-900/40 px-2 py-0.5 rounded-full">
+                          In View: {displayMrns.filter((m) => m.vinodApproval?.approved).length}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </>
@@ -988,8 +1097,15 @@ export default function HomePage() {
                     }`}
                   >
                     <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase">Pending Dept. Head</div>
-                    <div className="text-xl font-black text-amber-700 dark:text-amber-400">
-                      {displayMrns.filter((m) => m.status === 'PENDING_SUPERVISOR').length}
+                    <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                      <div className="text-xl font-black text-amber-700 dark:text-amber-400">
+                        {kpiAllTimeMrns.filter((m) => m.status === 'PENDING_SUPERVISOR').length}
+                      </div>
+                      {dateFilter !== 'ALL' && (
+                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-900/40 px-2 py-0.5 rounded-full">
+                          In View: {displayMrns.filter((m) => m.status === 'PENDING_SUPERVISOR').length}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1004,8 +1120,15 @@ export default function HomePage() {
                     <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase">
                       Pending Mr. Niranjan / Mr. Vinod
                     </div>
-                    <div className="text-xl font-black text-purple-700 dark:text-purple-400">
-                      {displayMrns.filter((m) => m.supervisorApproval?.approved && !m.vinodApproval?.approved && m.status !== 'ISSUED').length}
+                    <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                      <div className="text-xl font-black text-purple-700 dark:text-purple-400">
+                        {kpiAllTimeMrns.filter((m) => m.supervisorApproval?.approved && !m.vinodApproval?.approved && m.status !== 'ISSUED').length}
+                      </div>
+                      {dateFilter !== 'ALL' && (
+                        <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-900/40 px-2 py-0.5 rounded-full">
+                          In View: {displayMrns.filter((m) => m.supervisorApproval?.approved && !m.vinodApproval?.approved && m.status !== 'ISSUED').length}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </>
@@ -1020,9 +1143,63 @@ export default function HomePage() {
                 }`}
               >
                 <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase">Issued & Locked</div>
-                <div className="text-xl font-black text-emerald-700 dark:text-emerald-400">
-                  {displayMrns.filter((m) => m.isLocked || m.status === 'ISSUED' || m.status === 'PARTIALLY_ISSUED').length}
+                <div className="flex items-baseline justify-between gap-2 mt-0.5">
+                  <div className="text-xl font-black text-emerald-700 dark:text-emerald-400">
+                    {kpiAllTimeMrns.filter((m) => m.isLocked || m.status === 'ISSUED' || m.status === 'PARTIALLY_ISSUED').length}
+                  </div>
+                  {dateFilter !== 'ALL' && (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-900/40 px-2 py-0.5 rounded-full">
+                      In View: {displayMrns.filter((m) => m.isLocked || m.status === 'ISSUED' || m.status === 'PARTIALLY_ISSUED').length}
+                    </span>
+                  )}
                 </div>
+              </div>
+            </div>
+
+            {/* Active Date Window Indicator */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-semibold">
+                <Calendar className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                <span>
+                  {dateFilter === 'TODAY'
+                    ? `Live Date (${getLocalYMD()})`
+                    : dateFilter === 'YESTERDAY'
+                    ? 'Yesterday'
+                    : dateFilter === 'SINGLE'
+                    ? `Date: ${singleDateFilter || '-'}`
+                    : dateFilter === 'MONTH'
+                    ? `Month: ${monthFilter || '-'}`
+                    : dateFilter === 'YEAR'
+                    ? `Year: ${yearFilter}`
+                    : dateFilter === 'THIS_MONTH'
+                    ? 'This Month'
+                    : dateFilter === 'CUSTOM'
+                    ? `Range: ${customStartDate || '...'} to ${customEndDate || '...'}`
+                    : 'All Dates (Full History)'}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold">
+                  {displayMrns.length} MRN{displayMrns.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {dateFilter !== 'TODAY' && (
+                  <button
+                    type="button"
+                    onClick={() => setDateFilter('TODAY')}
+                    className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 transition"
+                  >
+                    Live Date (Today)
+                  </button>
+                )}
+                {dateFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setDateFilter('ALL')}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  >
+                    View All Dates
+                  </button>
+                )}
               </div>
             </div>
 

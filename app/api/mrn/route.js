@@ -75,18 +75,16 @@ export async function GET(req) {
       andConditions.push({ 'supervisorApproval.approved': true });
     }
 
-    // Date filtering (day, date range, or month)
+    // Date filtering (day, date range, month, or year)
     if (startDate && endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
+      const start = new Date(startDate.includes('T') ? startDate : `${startDate}T00:00:00.000Z`);
+      const end = new Date(endDate.includes('T') ? endDate : `${endDate}T23:59:59.999Z`);
       andConditions.push({ date: { $gte: start, $lte: end } });
     } else if (startDate) {
-      const start = new Date(startDate);
+      const start = new Date(startDate.includes('T') ? startDate : `${startDate}T00:00:00.000Z`);
       andConditions.push({ date: { $gte: start } });
     } else if (endDate) {
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
+      const end = new Date(endDate.includes('T') ? endDate : `${endDate}T23:59:59.999Z`);
       andConditions.push({ date: { $lte: end } });
     }
 
