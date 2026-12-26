@@ -18,7 +18,7 @@ export async function GET(req) {
     const role = searchParams.get('role');
     const userDept = searchParams.get('userDept');
     const search = searchParams.get('search');
-    const limit = parseInt(searchParams.get('limit') || '250', 10);
+    const limit = parseInt(searchParams.get('limit') || '5000', 10);
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const approvedBy = searchParams.get('approvedBy');
