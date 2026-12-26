@@ -18,7 +18,8 @@ export async function GET(req) {
     const role = searchParams.get('role');
     const userDept = searchParams.get('userDept');
     const search = searchParams.get('search');
-    const limit = parseInt(searchParams.get('limit') || '5000', 10);
+    const limitParam = searchParams.get('limit');
+    const limit = limitParam ? parseInt(limitParam, 10) : 0;
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const approvedBy = searchParams.get('approvedBy');
@@ -165,7 +166,11 @@ export async function GET(req) {
 
     const query = andConditions.length > 0 ? { $and: andConditions } : {};
 
-    const mrns = await MRN.find(query).sort({ createdAt: -1 }).limit(limit).lean();
+    let mrnQuery = MRN.find(query).sort({ createdAt: -1 });
+    if (limit > 0) {
+      mrnQuery = mrnQuery.limit(limit);
+    }
+    const mrns = await mrnQuery.lean();
 
     return NextResponse.json({ success: true, count: mrns.length, mrns });
   } catch (error) {
