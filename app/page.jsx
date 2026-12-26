@@ -108,6 +108,8 @@ export default function HomePage() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [approvalHistoryFilter, setApprovalHistoryFilter] = useState('ALL'); // 'ALL' | 'MY_APPROVALS' | 'PENDING_ME'
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 25;
   const [dhammikaNiranjanAccess, setDhammikaNiranjanAccess] = useState(true);
   const [dhammikaDeptHeadAccess, setDhammikaDeptHeadAccess] = useState(true);
 
@@ -228,6 +230,19 @@ export default function HomePage() {
 
   // Safeguarded MRNs list for active table view
   const displayMrns = useMemo(() => filterMrnsByRoleAndDept(mrns), [filterMrnsByRoleAndDept, mrns]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [dateFilter, selectedDeptFilter, selectedStatusFilter, searchQuery, approvalHistoryFilter]);
+
+  const isPaginated = dateFilter === 'ALL';
+  const totalPages = isPaginated ? Math.max(1, Math.ceil(displayMrns.length / PAGE_SIZE)) : 1;
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedMrns = useMemo(() => {
+    if (!isPaginated) return displayMrns;
+    const start = (safePage - 1) * PAGE_SIZE;
+    return displayMrns.slice(start, start + PAGE_SIZE);
+  }, [displayMrns, isPaginated, safePage]);
 
   // All-Time MRNs list for top KPI cards (always reflects total counts regardless of table date filter)
   const kpiAllTimeMrns = useMemo(
@@ -1235,7 +1250,7 @@ export default function HomePage() {
                         </td>
                       </tr>
                     ) : (
-                      displayMrns.map((m) => (
+                      paginatedMrns.map((m) => (
                         <tr
                           key={m._id}
                           onClick={() => setSelectedMRN(m)}
@@ -1305,6 +1320,39 @@ export default function HomePage() {
                   </tbody>
                 </table>
               </div>
+
+              {isPaginated && displayMrns.length > PAGE_SIZE && (
+                <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50/70 dark:bg-slate-900/80">
+                  <div className="text-slate-500 dark:text-slate-400 font-medium">
+                    Showing{' '}
+                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                      {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, displayMrns.length)}
+                    </span>{' '}
+                    of <span className="font-bold text-slate-800 dark:text-slate-200">{displayMrns.length}</span> MRNs
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={safePage <= 1}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                    >
+                      Prev
+                    </button>
+                    <span className="px-2.5 py-1 font-bold text-slate-700 dark:text-slate-200">
+                      Page {safePage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={safePage >= totalPages}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
